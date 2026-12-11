@@ -9,7 +9,7 @@ Last updated: 2026-12-11.
 | Rebuild documentation | Created | docs/README.md indexes requirements and implementation documents |
 | Handoff and hands-on checklist | Created | HANDOFF.md captures continuation context; TASK-CHECKLIST.md tracks pending implementation tasks |
 | Phase 0 preservation/isolation | Verified with limits | Consistent SQLite/media backup, isolated integrity/count checks, separate healthy PostgreSQL rebuild on port 8001; no users/orders available for recovery flow tests |
-| Phase 1 foundation | Pending | No rebuild code changes yet |
+| Phase 1 foundation | Verified | 13 PostgreSQL regression tests; private orders, staff authorization, POST/CSRF, routes, validated settings and environment configuration |
 | Phase 2 catalogue/storefront | Pending | Real products unavailable during baseline checks |
 | Phase 3 checkout | Pending | Concurrency, ownership and full order journey require implementation/tests |
 | Phase 4 accounts/email | Pending | No real email integration verified |
@@ -22,7 +22,21 @@ Mark implementation, automated tests, browser review, owner acceptance and deplo
 
 ## Next implementation task
 
-Phase 1: foundation and known defects, with regression tests in the isolated rebuild environment.
+Phase 2 / M4: catalogue, variants, cart and storefront UI using the working cream/rose/blush/cocoa palette. Preserve the legacy runtime and keep tests isolated.
+
+## M3 foundation verification, 2026-12-11
+
+- Applied SKILLl.md; kept scope to the next milestone to conserve the user's remaining budget.
+- Added 13 regression tests. Baseline run reproduced failures; final PostgreSQL test run passed all 13 in an automatically created/destroyed test database. Notifications were mocked for the synthetic guest checkout test.
+- Order confirmation now checks owner, staff or server-issued guest session access. Customer accounts cannot access staff routes. Settings use a validated ModelForm with actual model fields.
+- Cart actions, buy-now, logout and coupon application require POST; CSRF enforcement and valid token submission are tested. Logout navigation now submits a form.
+- Malformed category IDs return 400; blank coupons no longer crash. Login redirects resolve correctly. Policy pages render clearly marked owner-approval placeholders, not final legal policies.
+- Environment controls debug/hosts/secret; DEBUG=false requires a secret and enables secure cookies/HTTPS redirects. Production hosting and full deployment checks remain pending.
+- Migration 0009 records a pre-existing mismatch in Order.status choices. Applied only to the isolated PostgreSQL rebuild; no legacy database migration was run.
+- Live HTTP on port 8001: homepage/policy pages 200, four malformed category routes 400, GET cart-add/logout 405, inaccessible order 404. Legacy homepage remained 200 on port 8000.
+- Docker build/health, Django system checks, 13 tests, migration drift/applied-state checks and Git whitespace checks passed.
+- Not checked: browser/mobile interaction, lint/typecheck (not configured), live notifications, production security/dependency audit, checkout concurrency/discount correctness. These results do not establish launch readiness.
+- Both local services remain running. No push or deployment.
 
 ## 2026-12-11 resumed session
 

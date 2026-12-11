@@ -8,8 +8,9 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.http import JsonResponse, Http404
+from django.views.decorators.http import require_POST
+from functools import wraps
 import json
 from .models import Cake, Order, OrderItem, Category, Coupon, SpecialOffer, SiteSettings
 from .notifications import notify_admin_new_order, notify_user_order_status
@@ -25,6 +26,17 @@ def homepage(request):
     site_settings = SiteSettings.get_settings()
     return render(request, 'rose_cakes/homepage.html', {'featured_cakes': featured_cakes, 'special_offers': special_offers, 'site_settings': site_settings})
 
+def valid_category(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        value = request.GET.get('category', '')
+        if value and (not value.isascii() or not value.isdecimal() or len(value) > 19 or not 0 < int(value) <= 9223372036854775807):
+            return JsonResponse({'error': 'Invalid category.'}, status=400)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+@valid_category
 def catalog(request):
     category_id = request.GET.get('category', '')
 
@@ -49,6 +61,7 @@ def cake_detail(request, cake_id):
     cake = get_object_or_404(Cake, id=cake_id)
     return render(request, 'rose_cakes/cake_detail.html', {'cake': cake})
 
+@require_POST
 def add_to_cart(request, cake_id):
     cake = get_object_or_404(Cake, id=cake_id)
     cart = request.session.get('cart', {})
@@ -72,6 +85,7 @@ def add_to_cart(request, cake_id):
     messages.success(request, f'{cake.name} added to cart!')
     return redirect('cart')
 
+@require_POST
 def buy_now(request, cake_id):
     cake = get_object_or_404(Cake, id=cake_id)
     # Clear cart and add only this item
@@ -79,6 +93,7 @@ def buy_now(request, cake_id):
     messages.success(request, f'{cake.name} added to cart. Proceeding to checkout...')
     return redirect('checkout')
 
+@require_POST
 def remove_from_cart(request, cake_id):
     cart = request.session.get('cart', {})
     cake = get_object_or_404(Cake, id=cake_id)
@@ -219,6 +234,10 @@ def checkout(request):
         except Exception:
             pass
 
+        # Guest access is granted only through this server-controlled session.
+        if order.user_id is None:
+            request.session['guest_order_ids'] = (request.session.get('guest_order_ids', []) + [order.id])[-50:]
+
         # Clear cart
         request.session['cart'] = {}
 
@@ -234,6 +253,12 @@ def checkout(request):
 
 def order_confirmation(request, order_id):
     order = get_object_or_404(Order, id=order_id)
+    authenticated = request.user.is_authenticated
+    owns_order = authenticated and order.user_id == request.user.id
+    staff = authenticated and request.user.is_staff
+    guest_access = order.user_id is None and order.id in request.session.get('guest_order_ids', [])
+    if not (owns_order or staff or guest_access):
+        raise Http404
 
     # Add subtotal to each order item for template display
     for item in order.items.all():
@@ -270,10 +295,12 @@ def user_login(request):
             messages.error(request, 'Invalid credentials!')
     return render(request, 'rose_cakes/login.html')
 
+@require_POST
 def user_logout(request):
     logout(request)
     return redirect('homepage')
 
+@valid_category
 def search(request):
     query = request.GET.get('q', '')
     category_id = request.GET.get('category', '')
@@ -298,6 +325,7 @@ def search(request):
         'selected_category': category_id
     })
 
+@valid_category
 def search_suggestions(request):
     q = request.GET.get('q', '').strip()
     category_id = request.GET.get('category') or ''
@@ -336,6 +364,7 @@ def search_suggestions(request):
 
     return JsonResponse({'suggestions': suggestions})
 
+@valid_category
 def search_results(request):
     q = request.GET.get('q', '').strip()
     category_id = request.GET.get('category') or ''
@@ -353,9 +382,10 @@ def search_results(request):
     }, request=request)
     return JsonResponse({'html': html, 'count': cakes.count()})
 
+@require_POST
 def apply_coupon(request):
     if request.method == 'POST':
-        coupon_code = request.POST.get('coupon_code')
+        coupon_code = request.POST.get('coupon_code', '').strip()
         try:
             coupon = Coupon.objects.get(
                 code=coupon_code.upper(),

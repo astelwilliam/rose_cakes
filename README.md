@@ -23,13 +23,14 @@ Open http://localhost:8000. Source lives in `rose_cakes-master/`; Compose lives 
 
 ## Status
 
-Phase 0 backup and isolation completed on 2026-12-11. The legacy shop remains on port 8000; the separate PostgreSQL rebuild runs on port 8001. Application defect fixes remain pending. See docs/PROGRESS.md for verification limits.
+Phase 0 and M3 foundation fixes completed on 2026-12-11. The legacy shop remains on port 8000; the separate PostgreSQL rebuild runs on port 8001. Thirteen regression tests pass. Storefront redesign and checkout integrity work remain pending. See docs/PROGRESS.md for verification limits.
 
 For a fresh isolated setup, copy `.env.example` to `.env.rebuild`, replace its password placeholder, then run:
 
 ```powershell
 docker compose --env-file .env.rebuild -f compose.rebuild.yaml up --build -d --wait
 docker compose --env-file .env.rebuild -f compose.rebuild.yaml exec -T web python manage.py check
+docker compose --env-file .env.rebuild -f compose.rebuild.yaml exec -T web python manage.py test --noinput
 ```
 
 Back up the legacy database and uploads with `./scripts/backup-local.ps1`; this briefly stops and restarts the local shop. These are development environments, not production deployment configurations.

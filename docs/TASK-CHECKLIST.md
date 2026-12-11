@@ -1,6 +1,6 @@
 # Hands-on rebuild checklist
 
-Status: Phase 0 infrastructure is verified with the recovery limitations in [PROGRESS](PROGRESS.md); application phases remain pending. This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
+Status: Phase 0 infrastructure is verified with the recovery limitations in [PROGRESS](PROGRESS.md); Phase 1 is verified; later application phases remain pending. This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
 
 ## P0: preserve and isolate
 
@@ -15,13 +15,13 @@ Exit evidence: backup/restore result, environment map and reproducible isolated 
 
 ## P1: foundation and regression fixes
 
-- [ ] P1-01 Introduce environment-based settings and a placeholder-only configuration example.
-- [ ] P1-02 Add missing policy templates and correct authentication redirects.
-- [ ] P1-03 Handle malformed category and coupon input without server errors.
-- [ ] P1-04 Enforce order ownership and guest authorization.
-- [ ] P1-05 Enforce staff permissions and fix store-settings model-field mismatches.
-- [ ] P1-06 Make cart/logout mutations POST-only with CSRF protection.
-- [ ] P1-07 Run regression and negative authorization tests in isolation.
+- [x] P1-01 Introduce environment-based settings and a placeholder-only configuration example.
+- [x] P1-02 Add missing policy templates and correct authentication redirects.
+- [x] P1-03 Handle malformed category and coupon input without server errors.
+- [x] P1-04 Enforce order ownership and guest authorization.
+- [x] P1-05 Enforce staff permissions and fix store-settings model-field mismatches.
+- [x] P1-06 Make cart/logout mutations POST-only with CSRF protection.
+- [x] P1-07 Run regression and negative authorization tests in isolation.
 
 Exit evidence: prior reproduced route failures resolved; permission and mutation tests pass.
 

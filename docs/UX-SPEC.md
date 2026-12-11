@@ -6,6 +6,8 @@ Use a clear, mobile-first cake shop layout with real product photography, readab
 
 ## Pages and states
 
+Working palette discussed with the user: warm cream `#FFF8F2` background, deep rose `#9B304D` primary actions, soft blush `#F5DFE4` supporting surfaces, dark cocoa `#352622` text. Pair large cake photography with serif headings and readable body text. This is the Phase 2 direction; no visual implementation or owner visual acceptance is claimed yet.
+
 | Page | Required content and behavior |
 | --- | --- |
 | Home | Store identity, featured products, pickup information, menu action, truthful offers and contact |

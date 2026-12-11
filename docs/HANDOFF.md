@@ -42,7 +42,7 @@ The agent shell could not locate Docker or a usable Python installation, althoug
 
 ## First implementation slice
 
-Next: Phase 1 foundation and known defects, using the isolated rebuild on port 8001. Phase 0 evidence is in PROGRESS.md. Legacy port 8000 and its SQLite/media storage remain separate. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker now works through the approved elevated shell; the sandbox launcher still reports helper_unknown_error. No system Python installation was needed.
+Next: Phase 2 / M4 catalogue, variants, cart and UI, using the isolated rebuild on port 8001. Phase 0 and M3 verification evidence is in PROGRESS.md. User requested budget-conscious work with approximately 25 percent of the five-hour allowance remaining; avoid broad optional work. Working palette is recorded in UX-SPEC.md. Legacy port 8000 and its SQLite/media storage remain separate. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed.
 
 Use [operations](OPERATIONS.md) for preservation requirements. If access prevents backup or isolation, report the exact blocker and leave dependent migration work pending.
 
