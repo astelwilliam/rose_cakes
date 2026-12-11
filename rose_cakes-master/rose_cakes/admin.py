@@ -158,3 +158,21 @@ class ClassEnquiryAdmin(admin.ModelAdmin):
     list_display = ('name', 'phone', 'baking_class', 'people', 'created_at', 'handled')
     list_filter = ('handled', 'baking_class')
     list_editable = ('handled',)
+
+
+from .models import ClassMedia  # noqa: E402
+
+
+@admin.register(ClassMedia)
+class ClassMediaAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'order', 'is_teacher_photo', 'is_published', 'created_at')
+    list_editable = ('order', 'is_teacher_photo', 'is_published')
+
+
+from .models import Testimonial  # noqa: E402
+
+
+@admin.register(Testimonial)
+class TestimonialAdmin(admin.ModelAdmin):
+    list_display = ('name', 'stars', 'source', 'order', 'is_published')
+    list_editable = ('order', 'is_published')

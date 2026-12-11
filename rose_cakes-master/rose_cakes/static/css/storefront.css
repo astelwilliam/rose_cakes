@@ -22,3 +22,12 @@
 .logo-stars .logo-flowers circle{animation:logo-twinkle 1.8s ease-in-out infinite}@keyframes logo-twinkle{50%{opacity:.45}}
 @media(max-width:640px){.logo-svg{width:140px}}
 
+.class-grid:has(.class-card:only-child){grid-template-columns:1fr}.class-desc ul{padding-left:20px}.class-desc p{margin:.4em 0}
+.teacher{display:grid;grid-template-columns:260px 1fr;gap:36px;align-items:center;margin-block:8px 56px}.teacher img{width:100%;aspect-ratio:4/5;border-radius:var(--radius)}
+.class-gallery{margin-bottom:56px}.gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.gallery-grid figure{margin:0}.gallery-grid img,.gallery-grid video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius);background:#000}.gallery-grid figcaption{font-size:.82rem;color:var(--muted);margin-top:6px}
+@media(max-width:640px){.teacher{grid-template-columns:1fr}.teacher img{max-width:260px}.gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.class-grid:has(.class-card:only-child) .class-card{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.class-grid:has(.class-card:only-child) .class-card img{height:100%;aspect-ratio:auto;min-height:320px}.teacher img{object-position:78% center}
+@media(max-width:800px){.class-grid:has(.class-card:only-child) .class-card{grid-template-columns:1fr}.class-grid:has(.class-card:only-child) .class-card img{min-height:0;aspect-ratio:16/10}}
+.reviews{margin-block:8px 64px}.review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.review-card{margin:0;padding:24px;background:var(--white);border:1px solid var(--line);border-radius:var(--radius)}.review-card .stars{color:#e0a106;letter-spacing:2px;margin:0 0 10px}.review-card blockquote{margin:0 0 14px;font-size:1rem}.review-card figcaption{font-size:.85rem;color:var(--muted)}
+.find-us{display:grid;grid-template-columns:1fr 1.2fr;gap:40px;align-items:center;margin-bottom:56px}.find-us iframe{width:100%;height:320px;border:0;border-radius:var(--radius)}
+@media(max-width:900px){.review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.review-grid,.find-us{grid-template-columns:1fr}.find-us iframe{height:260px}}

@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import redirect, render
 
-from .models import BakingClass, ClassEnquiry
+from .models import BakingClass, ClassEnquiry, ClassMedia
 from .telegram_alerts import send_class_enquiry_alert
 
 
@@ -38,4 +38,6 @@ def classes(request):
             initial['baking_class'] = int(request.GET['class'])
         form = EnquiryForm(initial=initial)
     return render(request, 'rose_cakes/classes.html', {
-        'classes': BakingClass.objects.filter(is_published=True), 'form': form})
+        'classes': BakingClass.objects.filter(is_published=True), 'form': form,
+        'teacher_photo': ClassMedia.objects.filter(is_published=True, is_teacher_photo=True).first(),
+        'gallery': ClassMedia.objects.filter(is_published=True, is_teacher_photo=False)})

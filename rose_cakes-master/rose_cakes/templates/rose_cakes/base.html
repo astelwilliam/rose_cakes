@@ -1,7 +1,7 @@
 {% load static %}
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {% if development_store %}<meta name="robots" content="noindex,nofollow">{% endif %}
-<title>{% block title %}Rose Cakes{% endblock %}</title><link rel="icon" href="{% static 'images/rose-icon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=20261212i">{% if season %}<style>:root{--rose:{{ season.accent_color }};--blush:{{ season.soft_color }};--cream:{{ season.background_color }}}</style>{% endif %}</head>
+<title>{% block title %}Rose Cakes{% endblock %}</title><link rel="icon" href="{% static 'images/rose-icon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=20261212l">{% if season %}<style>:root{--rose:{{ season.accent_color }};--blush:{{ season.soft_color }};--cream:{{ season.background_color }}}</style>{% endif %}</head>
 <body{% if season %} class="season season-{{ season.decoration }}"{% endif %}>{% if season and season.decoration != 'none' %}<div class="season-deco" aria-hidden="true">{% for i in '123456789012345678' %}<span></span>{% endfor %}</div>{% endif %}<a class="skip-link" href="#main">Skip to content</a>
 {% if development_store %}<div class="preview-banner">Development preview · Sample products are not for sale</div>{% endif %}
 <header class="site-header shell"><a class="brand" href="{% url 'homepage' %}">{% include 'rose_cakes/partials/logo.html' %}</a>

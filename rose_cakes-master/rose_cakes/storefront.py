@@ -26,7 +26,9 @@ def product_list():
 
 def homepage(request):
     cakes = product_list().filter(featured=True).order_by('name')[:3]
-    return render(request, 'rose_cakes/homepage.html', {'featured_cakes': cakes})
+    from .models import Testimonial
+    return render(request, 'rose_cakes/homepage.html', {'featured_cakes': cakes,
+                  'testimonials': Testimonial.objects.filter(is_published=True)[:6]})
 
 
 def catalog(request):

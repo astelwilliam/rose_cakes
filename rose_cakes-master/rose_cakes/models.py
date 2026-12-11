@@ -257,3 +257,41 @@ class ClassEnquiry(models.Model):
 
     def __str__(self):
         return f"{self.name} – {self.baking_class or 'General'}"
+
+
+class ClassMedia(models.Model):
+    """Photos and short videos shown on the baking classes page. Post new ones from admin."""
+    file = models.FileField(upload_to='classes/media/', help_text='Photo (jpg/png/webp) or short video (mp4)')
+    caption = models.CharField(max_length=150, blank=True)
+    is_teacher_photo = models.BooleanField(default=False, help_text='Tick for the photo shown beside "Your teacher"')
+    order = models.PositiveIntegerField(default=0, help_text='Smaller numbers show first')
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', '-created_at']
+        verbose_name = 'class photo / video'
+        verbose_name_plural = 'class photos & videos'
+
+    def __str__(self):
+        return self.caption or self.file.name
+
+    @property
+    def is_video(self):
+        return self.file.name.lower().endswith(('.mp4', '.webm', '.mov'))
+
+
+class Testimonial(models.Model):
+    """Customer reviews shown on the homepage (e.g. copied from Google reviews)."""
+    name = models.CharField(max_length=60, help_text='First name is enough')
+    text = models.TextField(max_length=500)
+    stars = models.PositiveSmallIntegerField(default=5, validators=[MinValueValidator(1)])
+    source = models.CharField(max_length=40, blank=True, default='Google review')
+    order = models.PositiveIntegerField(default=0)
+    is_published = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return f"{self.name}: {self.text[:40]}"
