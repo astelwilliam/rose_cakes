@@ -31,6 +31,13 @@ All work through Phase 2 is committed on local main (latest 10d4652); nothing pu
 - Checkout rejects pickup dates earlier than 24 hours ahead; date picker shows the minimum. Rebuild TIME_ZONE set to Asia/Kolkata.
 - `manage.py test`: all 52 tests passed (8 new). Real Telegram delivery not yet tested: needs the owner's bot token.
 
+## Sample photos, baking classes and seasonal themes, 2026-12-12
+
+- Six development sample images generated with Google Flow (nano2), kept in output/sample-images/ and attached to the three demo cakes, hero and about images. Replace from admin.
+- Added Season (admin-editable colours, banner, optional hero photo, snow/stars decoration; active by date range). Christmas season seeded 1 Dec 2026 – 1 Jan 2027.
+- Added BakingClass and ClassEnquiry: /classes/ page, enquiry form, Telegram alert to the owner, admin list with "handled" tick. One labelled sample class seeded; real class details pending from owner.
+- Migration 0013 (additive). Backup before applying: backups/pre-0013-*/database.dump. 57 tests pass; makemigrations --check clean. Screenshots in check/.
+
 ## Next implementation task
 
 Phase 3 / P3-01: configurable opening rules, lead time, holidays and pickup slots. Phase 2 is ready for owner review at localhost:8001; owner product content/photos remain pending.

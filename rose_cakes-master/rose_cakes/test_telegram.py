@@ -75,3 +75,17 @@ class PickupLeadTimeTests(TestCase):
         self.client.post(reverse('checkout'), {'name': 'G', 'email': 'g@example.test',
                                                'pickup_date': timezone.localdate().isoformat()})
         self.assertEqual(Order.objects.count(), before)
+
+
+class WhatsAppLinkTests(TestCase):
+    def test_indian_number_gets_country_code_and_message(self):
+        o = make_order(status='confirmed'); o.whatsapp_number = '98470 12345'
+        link = tg.whatsapp_link(o)
+        self.assertTrue(link.startswith('https://wa.me/919847012345?text='))
+        self.assertIn('confirmed', link)
+
+    def test_rejected_message_and_missing_number(self):
+        o = make_order(status='cancelled'); o.whatsapp_number = '+91 98470 12345'
+        self.assertIn('another%20date', tg.whatsapp_link(o))
+        o.whatsapp_number = ''
+        self.assertIsNone(tg.whatsapp_link(o))

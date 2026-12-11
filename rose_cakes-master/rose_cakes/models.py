@@ -191,3 +191,69 @@ class SiteSettings(models.Model):
     def get_settings(cls):
         """Get the first (and typically only) site settings instance"""
         return cls.objects.first()
+
+
+class Season(models.Model):
+    """Seasonal theme (e.g. Christmas). The active one recolours the site and shows a homepage banner."""
+    DECORATIONS = [('none', 'None'), ('snow', 'Falling snow'), ('stars', 'Stars')]
+    name = models.CharField(max_length=60)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_enabled = models.BooleanField(default=True, help_text='Untick to switch this season off.')
+    banner_title = models.CharField(max_length=120)
+    banner_text = models.CharField(max_length=250, blank=True)
+    button_text = models.CharField(max_length=40, blank=True, default='See the menu')
+    button_link = models.CharField(max_length=200, blank=True, default='/catalog/')
+    accent_color = models.CharField(max_length=7, default='#9b304d', help_text='Main colour, e.g. #1f5c3a')
+    soft_color = models.CharField(max_length=7, default='#f5dfe4', help_text='Light tint used for highlights')
+    background_color = models.CharField(max_length=7, default='#fff8f2')
+    hero_image = models.ImageField(upload_to='seasons/', blank=True, null=True, help_text='Optional: replaces the homepage photo during this season')
+    decoration = models.CharField(max_length=10, choices=DECORATIONS, default='none')
+
+    class Meta:
+        ordering = ['-start_date']
+
+    def __str__(self):
+        return f"{self.name} ({self.start_date:%d %b} – {self.end_date:%d %b %Y})"
+
+    @classmethod
+    def current(cls):
+        today = timezone.localdate()
+        return cls.objects.filter(is_enabled=True, start_date__lte=today, end_date__gte=today).first()
+
+
+class BakingClass(models.Model):
+    title = models.CharField(max_length=120)
+    summary = models.CharField(max_length=250, help_text='One line shown on the class list')
+    description = models.TextField(blank=True)
+    class_date = models.DateTimeField(blank=True, null=True, help_text='Leave empty if dates are not fixed yet')
+    duration = models.CharField(max_length=60, blank=True, help_text='e.g. 3 hours')
+    price = models.DecimalField(max_digits=8, decimal_places=2, blank=True, null=True)
+    seats = models.PositiveIntegerField(blank=True, null=True)
+    image = models.ImageField(upload_to='classes/', blank=True, null=True)
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['class_date', '-created_at']
+        verbose_name_plural = 'baking classes'
+
+    def __str__(self):
+        return self.title
+
+
+class ClassEnquiry(models.Model):
+    baking_class = models.ForeignKey(BakingClass, null=True, blank=True, on_delete=models.SET_NULL, related_name='enquiries')
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=20, help_text='Phone or WhatsApp')
+    people = models.PositiveSmallIntegerField(default=1)
+    message = models.TextField(blank=True, max_length=1000)
+    handled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name_plural = 'class enquiries'
+
+    def __str__(self):
+        return f"{self.name} – {self.baking_class or 'General'}"

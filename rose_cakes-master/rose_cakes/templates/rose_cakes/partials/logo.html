@@ -1,0 +1,29 @@
+<svg class="logo-svg{% if season %} logo-{{ season.decoration }}{% endif %}" viewBox="0 0 240 150" role="img" aria-label="{{ site_settings.site_name|default:'Rose Cakes' }}">
+  <g class="logo-mark">
+    <!-- rolling pin -->
+    <g class="logo-pin" transform="rotate(-38 120 52)">
+      <rect x="62" y="44" width="116" height="17" rx="8.5" class="pin-body"/>
+      <rect x="40" y="48.5" width="26" height="8" rx="4" class="pin-handle"/>
+      <rect x="174" y="48.5" width="26" height="8" rx="4" class="pin-handle"/>
+    </g>
+    <!-- whisk -->
+    <g class="logo-whisk">
+      <g transform="rotate(38 120 52)">
+        <rect x="68" y="49" width="40" height="7" rx="3.5" class="whisk-handle"/>
+        <path d="M108 52 C130 30 168 34 178 52 C168 70 130 74 108 52Z M108 52 C134 40 160 42 176 52 C160 62 134 64 108 52Z M108 52 C138 48 158 49 176 52" class="whisk-wire"/>
+      </g>
+    </g>
+    <!-- flowers at the crossing -->
+    <g class="logo-flowers">
+      <path d="M96 66 q-14 -4 -22 4 q12 6 22 -4Z M144 66 q14 -4 22 4 q-12 6 -22 -4Z" class="leaf"/>
+      <circle cx="108" cy="66" r="6.5" class="petal"/><circle cx="132" cy="66" r="6.5" class="petal"/>
+      <circle cx="120" cy="70" r="7.5" class="petal petal-main"/>
+      <circle cx="120" cy="70" r="2.4" class="petal-dot"/>
+    </g>
+    <!-- Christmas: Santa hat on the whisk -->
+    <g class="logo-hat" transform="rotate(-52 76 22)"><path d="M64 18 q10 -18 30 -10 q-8 6 -5 12Z" class="hat-red"/><rect x="61" y="17" width="31" height="7" rx="3.5" class="hat-white"/><circle cx="96" cy="7" r="4.5" class="hat-white"/></g>
+  </g>
+  <text x="120" y="122" text-anchor="middle" class="logo-word">Rose Cakes</text>
+  <text x="120" y="142" text-anchor="middle" class="logo-tag">DELIGHT IN EVERY BITE</text>
+  <g class="logo-flakes" aria-hidden="true"><text x="20" y="20">❄</text><text x="210" y="40">❄</text><text x="60" y="8">❄</text><text x="190" y="90">❄</text></g>
+</svg>

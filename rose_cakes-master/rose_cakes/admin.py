@@ -128,3 +128,33 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         if SiteSettings.objects.exists():
             return False
         return super().has_add_permission(request)
+
+
+from .models import Season, BakingClass, ClassEnquiry  # noqa: E402
+
+
+@admin.register(Season)
+class SeasonAdmin(admin.ModelAdmin):
+    list_display = ('name', 'start_date', 'end_date', 'is_enabled', 'decoration')
+    list_editable = ('is_enabled',)
+
+
+class ClassEnquiryInline(admin.TabularInline):
+    model = ClassEnquiry
+    extra = 0
+    fields = ('name', 'phone', 'people', 'message', 'handled', 'created_at')
+    readonly_fields = ('created_at',)
+
+
+@admin.register(BakingClass)
+class BakingClassAdmin(admin.ModelAdmin):
+    list_display = ('title', 'class_date', 'price', 'seats', 'is_published')
+    list_editable = ('is_published',)
+    inlines = [ClassEnquiryInline]
+
+
+@admin.register(ClassEnquiry)
+class ClassEnquiryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'phone', 'baking_class', 'people', 'created_at', 'handled')
+    list_filter = ('handled', 'baking_class')
+    list_editable = ('handled',)

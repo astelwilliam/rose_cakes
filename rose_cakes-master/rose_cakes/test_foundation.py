@@ -54,7 +54,7 @@ class FoundationTests(TestCase):
     @patch('rose_cakes.views.notify_admin_new_order')
     def test_guest_access(self, notify):
         self.client.post(reverse('add_to_cart', args=[self.cake.pk]), self.cart_data())
-        response = self.client.post(reverse('checkout'), {'name': 'Guest', 'email': 'guest@example.com', 'whatsapp_number': '', 'pickup_date': (timezone.localdate() + timedelta(days=3)).isoformat()})
+        response = self.client.post(reverse('checkout'), {'name': 'Guest', 'email': 'guest@example.com', 'whatsapp_number': '9847012345', 'pickup_date': (timezone.localdate() + timedelta(days=3)).isoformat()})
         self.assertEqual(response.status_code, 302)
         self.assertIn('/order-confirmation/', response.url)
         self.assertEqual(self.client.get(response.url).status_code, 200)

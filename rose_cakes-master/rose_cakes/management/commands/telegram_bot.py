@@ -38,8 +38,12 @@ class Command(BaseCommand):
             tg.call('answerCallbackQuery', {'callback_query_id': cb['id'], 'text': reply})
             msg = cb.get('message') or {}
             if msg and reply.startswith('Order #') and ('ACCEPTED' in reply or 'REJECTED' in reply):
-                tg.call('editMessageText', {'chat_id': msg['chat']['id'], 'message_id': msg['message_id'],
-                                            'text': f"{msg.get('text', '')}\n\n{reply}"})
+                link = tg.whatsapp_link(cb['_order']) if cb.get('_order') else None
+                payload = {'chat_id': msg['chat']['id'], 'message_id': msg['message_id'],
+                           'text': f"{msg.get('text', '')}\n\n{reply}" + ('' if link else '\n(No WhatsApp number: call the customer.)')}
+                if link:
+                    payload['reply_markup'] = {'inline_keyboard': [[{'text': '💬 Tell customer on WhatsApp', 'url': link}]]}
+                tg.call('editMessageText', payload)
         elif update.get('message', {}).get('text', '').startswith('/start'):
             chat_id = update['message']['chat']['id']
             tg.call('sendMessage', {'chat_id': chat_id,

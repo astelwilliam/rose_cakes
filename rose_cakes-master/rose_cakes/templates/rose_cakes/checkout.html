@@ -6,6 +6,6 @@
 <form method="post" class="cart-summary checkout-form">{% csrf_token %}<h2>Your details</h2>{% if not user.is_authenticated %}<p>Continue as a guest or <a href="{% url 'login' %}">sign in</a>.</p>{% endif %}
 <label for="name">Full name</label><input id="name" name="name" required maxlength="100">
 <label for="email">Email address</label><input id="email" name="email" type="email" required>
-<label for="whatsapp_number">Contact number</label><input id="whatsapp_number" name="whatsapp_number" type="tel" maxlength="20">
+<label for="whatsapp_number">WhatsApp number</label><input id="whatsapp_number" name="whatsapp_number" type="tel" maxlength="20" required placeholder="e.g. 98470 12345" autocomplete="tel"><p class="muted">We confirm your order on WhatsApp.</p>
 <label for="pickup_date">Requested pickup date</label><input id="pickup_date" name="pickup_date" type="date" min="{{ earliest_pickup|date:'Y-m-d' }}" required><p class="muted">Every cake is home-made to order, so pickup is at least 24 hours away (earliest {{ earliest_pickup|date:'D j M' }}). Pickup only, Fort Kochi. The store will confirm your order. Payment is collected at pickup.</p>
 <button class="button" type="submit">{% if development_store %}Place test order{% else %}Request pickup order{% endif %}</button></form></div>{% endblock %}

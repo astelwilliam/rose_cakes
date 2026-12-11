@@ -14,3 +14,4 @@ __pycache__/
 output/playwright/
 # Historical notes contain a credential; preserve locally, never commit.
 rose_cakes-master/TODO.md
+check/

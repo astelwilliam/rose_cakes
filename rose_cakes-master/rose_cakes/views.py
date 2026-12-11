@@ -169,6 +169,9 @@ def checkout(request):
         except (ValueError, TypeError):
             messages.error(request, 'Invalid pickup date format.')
             return redirect('checkout')
+        if len(''.join(ch for ch in (whatsapp_number or '') if ch.isdigit())) < 10:
+            messages.error(request, 'Please enter a WhatsApp number so we can confirm your order.')
+            return redirect('checkout')
         if pickup_date < earliest_pickup_date():
             messages.error(request, 'Cakes are home-made to order: please choose a pickup date at least 24 hours from now.')
             return redirect('checkout')
