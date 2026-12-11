@@ -14,6 +14,9 @@ from functools import wraps
 import json
 from .models import Cake, Order, OrderItem, Category, Coupon, SpecialOffer, SiteSettings
 from .notifications import notify_admin_new_order, notify_user_order_status
+from .telegram_alerts import send_new_order_alert
+from datetime import timedelta
+from django.db import transaction
 from django.urls import reverse
 from django.template.loader import render_to_string
 from difflib import SequenceMatcher
@@ -136,6 +139,10 @@ def cart(request):
         'final_total': total
     })
 
+def earliest_pickup_date():
+    return (timezone.localtime() + timedelta(hours=24)).date()
+
+
 def checkout(request):
     cart_state = read_cart(request)
     if cart_state['blocked']:
@@ -161,6 +168,9 @@ def checkout(request):
             pickup_date = timezone.datetime.strptime(pickup_date_str, '%Y-%m-%d').date()
         except (ValueError, TypeError):
             messages.error(request, 'Invalid pickup date format.')
+            return redirect('checkout')
+        if pickup_date < earliest_pickup_date():
+            messages.error(request, 'Cakes are home-made to order: please choose a pickup date at least 24 hours from now.')
             return redirect('checkout')
 
         if coupon:
@@ -197,6 +207,7 @@ def checkout(request):
             notify_admin_new_order(order)
         except Exception:
             pass
+        transaction.on_commit(lambda: send_new_order_alert(order))
 
         # Guest access is granted only through this server-controlled session.
         if order.user_id is None:
@@ -210,6 +221,7 @@ def checkout(request):
         return redirect('order_confirmation', order_id=order.id)
 
     return render(request, 'rose_cakes/checkout.html', {
+        'earliest_pickup': earliest_pickup_date(),
         'cart_items': cart_items,
         'total': total,
         'final_total': final_total,

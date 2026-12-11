@@ -24,6 +24,13 @@ Mark implementation, automated tests, browser review, owner acceptance and deplo
 
 All work through Phase 2 is committed on local main (latest 10d4652); nothing pushed. Older session notes below that say "uncommitted" describe their time.
 
+## Owner rules and Telegram alerts, 2026-12-12
+
+- Owner rules: home-made cakes, Fort Kochi, pickup only, orders accepted any time, pickup date at least 24 hours after ordering, seasonal offers later.
+- Added Telegram new-order alert with Accept/Reject buttons (rose_cakes/telegram_alerts.py, management command telegram_bot, compose `bot` service). Setup: [TELEGRAM-SETUP.md](TELEGRAM-SETUP.md).
+- Checkout rejects pickup dates earlier than 24 hours ahead; date picker shows the minimum. Rebuild TIME_ZONE set to Asia/Kolkata.
+- `manage.py test`: all 52 tests passed (8 new). Real Telegram delivery not yet tested: needs the owner's bot token.
+
 ## Next implementation task
 
 Phase 3 / P3-01: configurable opening rules, lead time, holidays and pickup slots. Phase 2 is ready for owner review at localhost:8001; owner product content/photos remain pending.

@@ -27,6 +27,8 @@ services:
       POSTGRES_PASSWORD: ${REBUILD_DB_PASSWORD:?Set REBUILD_DB_PASSWORD in .env.rebuild}
       POSTGRES_HOST: db
       EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     ports:
       - "127.0.0.1:8001:8000"
     volumes:
@@ -39,6 +41,27 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+    init: true
+  bot:
+    build:
+      context: ./rose_cakes-master
+      dockerfile: Dockerfile.rebuild
+    command: ["python", "manage.py", "telegram_bot"]
+    environment:
+      DJANGO_SETTINGS_MODULE: cake_store.settings_rebuild
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      POSTGRES_DB: rose_rebuild
+      POSTGRES_USER: rose_rebuild
+      POSTGRES_PASSWORD: ${REBUILD_DB_PASSWORD:?Set REBUILD_DB_PASSWORD in .env.rebuild}
+      POSTGRES_HOST: db
+      EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
     init: true
 volumes:
   rebuild_database:
