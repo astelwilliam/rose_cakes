@@ -109,13 +109,12 @@ class Coupon(models.Model):
 
 class Order(models.Model):
     STATUS_CHOICES = [
-        ('pending', 'Pending'),
-        ('confirmed', 'Confirmed'),
-        ('processing', 'Preparing'),
-        ('ready_for_pickup', 'Ready for Pickup'),
-        ('out_for_delivery', 'Out for Delivery'),
-        ('picked_up', 'Picked Up'),
-        ('cancelled', 'Cancelled'),
+        ('pending', 'Pending · കാത്തിരിക്കുന്നു'),
+        ('confirmed', 'Confirmed · സ്ഥിരീകരിച്ചു'),
+        ('processing', 'Preparing · തയ്യാറാക്കുന്നു'),
+        ('ready_for_pickup', 'Ready for pickup · എടുക്കാൻ തയ്യാർ'),
+        ('picked_up', 'Picked up · കൈപ്പറ്റി'),
+        ('cancelled', 'Cancelled · റദ്ദാക്കി'),
     ]
 
     customer_name = models.CharField(max_length=100)

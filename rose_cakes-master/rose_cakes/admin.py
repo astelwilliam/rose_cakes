@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import Cake, CakeVariant, Order, OrderItem, Category, Coupon, SpecialOffer, SiteSettings
 from .notifications import notify_user_order_status
+from .telegram_alerts import send_admin_status_alert
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -42,13 +43,28 @@ class CouponAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'customer_name', 'customer_email', 'total_amount', 'status', 'user', 'created_at')
+    list_display = ('id', 'customer_name', 'whatsapp_number', 'pickup_date', 'total_amount', 'status', 'created_at')
+    change_list_template = 'admin/rose_cakes/order/change_list.html'
+
+    def changelist_view(self, request, extra_context=None):
+        from django.utils import timezone
+        today = timezone.localdate()
+        live = Order.objects.exclude(status__in=['cancelled', 'picked_up'])
+        extra_context = extra_context or {}
+        extra_context['order_summary'] = [
+            ('New today · ഇന്നത്തെ പുതിയവ', Order.objects.filter(created_at__date=today).count()),
+            ('Waiting for answer · മറുപടി കാത്തിരിക്കുന്നവ', live.filter(status='pending').count()),
+            ('To bake · ഉണ്ടാക്കേണ്ടവ', live.filter(status__in=['confirmed', 'processing']).count()),
+            ('Ready for pickup · എടുക്കാൻ തയ്യാർ', live.filter(status='ready_for_pickup').count()),
+            ('Picked up this month · ഈ മാസം കൈപ്പറ്റിയവ', Order.objects.filter(status='picked_up', updated_at__date__gte=today.replace(day=1)).count()),
+        ]
+        return super().changelist_view(request, extra_context)
     list_filter = ('status', 'created_at', 'user')
     search_fields = ('customer_name', 'customer_email', 'tracking_number')
     readonly_fields = ('tracking_number', 'created_at', 'updated_at')
     date_hierarchy = 'created_at'
     ordering = ('-created_at',)
-    actions = ('mark_confirmed', 'mark_preparing', 'mark_ready_for_pickup', 'mark_out_for_delivery', 'mark_picked_up', 'mark_cancelled')
+    actions = ('mark_confirmed', 'mark_preparing', 'mark_ready_for_pickup', 'mark_picked_up', 'mark_cancelled')
 
     class OrderItemInline(admin.TabularInline):
         model = OrderItem
@@ -57,6 +73,11 @@ class OrderAdmin(admin.ModelAdmin):
         readonly_fields = ()
 
     inlines = [OrderItemInline]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and 'status' in form.changed_data:
+            send_admin_status_alert(obj, request.user.get_username())
 
     def _bulk_update_status(self, request, queryset, new_status, label):
         updated = 0
@@ -68,32 +89,29 @@ class OrderAdmin(admin.ModelAdmin):
                     notify_user_order_status(order)
                 except Exception:
                     pass
+                send_admin_status_alert(order, request.user.get_username())
                 updated += 1
-        self.message_user(request, f"{updated} order(s) marked as {label}.")
+        self.message_user(request, f"{updated} order(s) → {label} · {updated} ഓർഡർ മാറ്റി.")
 
     def mark_confirmed(self, request, queryset):
         self._bulk_update_status(request, queryset, 'confirmed', 'confirmed')
-    mark_confirmed.short_description = 'Mark selected orders as Confirmed'
+    mark_confirmed.short_description = '✅ Confirmed · സ്ഥിരീകരിച്ചു'
 
     def mark_preparing(self, request, queryset):
         self._bulk_update_status(request, queryset, 'processing', 'Preparing')
-    mark_preparing.short_description = 'Mark selected orders as Preparing'
+    mark_preparing.short_description = '👩‍🍳 Preparing · തയ്യാറാക്കുന്നു'
 
     def mark_ready_for_pickup(self, request, queryset):
         self._bulk_update_status(request, queryset, 'ready_for_pickup', 'Ready for Pickup')
-    mark_ready_for_pickup.short_description = 'Mark selected orders as Ready for Pickup'
-
-    def mark_out_for_delivery(self, request, queryset):
-        self._bulk_update_status(request, queryset, 'out_for_delivery', 'Out for Delivery')
-    mark_out_for_delivery.short_description = 'Mark selected orders as Out for Delivery'
+    mark_ready_for_pickup.short_description = '🎂 Ready for pickup · എടുക്കാൻ തയ്യാർ'
 
     def mark_picked_up(self, request, queryset):
         self._bulk_update_status(request, queryset, 'picked_up', 'Picked Up')
-    mark_picked_up.short_description = 'Mark selected orders as Picked Up'
+    mark_picked_up.short_description = '📦 Picked up · കൈപ്പറ്റി'
 
     def mark_cancelled(self, request, queryset):
         self._bulk_update_status(request, queryset, 'cancelled', 'Cancelled')
-    mark_cancelled.short_description = 'Mark selected orders as Cancelled'
+    mark_cancelled.short_description = '❌ Cancelled · റദ്ദാക്കി'
 
 @admin.register(OrderItem)
 class OrderItemAdmin(admin.ModelAdmin):

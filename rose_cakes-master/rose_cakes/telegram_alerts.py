@@ -1,4 +1,4 @@
-"""Telegram alerts for new orders, with Accept/Reject buttons for the owner."""
+"""Telegram alerts for the owner (English + Malayalam), with buttons to move an order along."""
 import json
 import re
 import urllib.parse
@@ -6,10 +6,21 @@ import urllib.request
 
 from django.conf import settings
 from django.db import transaction
+from datetime import timedelta
+
+from django.utils import timezone
 
 from .models import Order
 
 API = 'https://api.telegram.org/bot{token}/{method}'
+
+# button action -> (allowed current statuses, new status, reply text)
+ACTIONS = {
+    'accept': (('pending',), 'confirmed', 'ACCEPTED ✅ സ്വീകരിച്ചു'),
+    'reject': (('pending',), 'cancelled', 'REJECTED ❌ നിരസിച്ചു'),
+    'ready': (('confirmed', 'processing'), 'ready_for_pickup', 'READY 🎂 തയ്യാർ'),
+    'done': (('ready_for_pickup',), 'picked_up', 'PICKED UP 📦 കൈപ്പറ്റി'),
+}
 
 
 def _token():
@@ -34,33 +45,32 @@ def call(method, payload=None, timeout=15):
 
 
 def order_text(order):
-    lines = [f"🎂 New order #{order.id}", f"Name: {order.customer_name}",
-             f"WhatsApp: {order.whatsapp_number or '-'}", f"Email: {order.customer_email}",
-             f"Pickup: {order.pickup_date:%a %d %b %Y}", ""]
+    lines = [f"🎂 New order #{order.id} · പുതിയ ഓർഡർ",
+             f"Name · പേര്: {order.customer_name}",
+             f"WhatsApp: {order.whatsapp_number or '-'}",
+             f"Pickup · എടുക്കുന്ന ദിവസം: {order.pickup_date:%a %d %b %Y}", ""]
     for item in order.items.all():
         name = item.product_name or item.cake.name
         extra = f" ({item.variant_description})" if item.variant_description else ''
         lines.append(f"• {item.quantity} × {name}{extra}")
         if item.cake_message:
-            lines.append(f"   Message: {item.cake_message}")
-    lines += ["", f"Total: ₹{order.total_amount}"]
+            lines.append(f"   Message · സന്ദേശം: {item.cake_message}")
+    lines.append("")
+    if order.discount_amount:
+        lines.append(f"Price before discount · കിഴിവിന് മുമ്പ്: ₹{order.total_amount + order.discount_amount}")
+    if order.special_offer_id:
+        lines.append(f"🎁 Offer · ഓഫർ: {order.special_offer.title}")
+    if order.coupon_id:
+        lines.append(f"🏷️ Coupon · കൂപ്പൺ: {order.coupon.code} ({order.coupon.discount_percentage:g}%)")
+    if order.discount_amount:
+        lines.append(f"Discount · കിഴിവ്: −₹{order.discount_amount}")
+    from .models import Season
+    season = Season.current()
+    if season:
+        lines.append(f"🎄 Season · സീസൺ: {season.name}")
+    lines += [f"Total · ആകെ: ₹{order.total_amount}",
+              f"Status · നില: {order.get_status_display()}"]
     return "\n".join(lines)
-
-
-def send_new_order_alert(order):
-    if not _token() or not _chat_id():
-        return
-    try:
-        call('sendMessage', {
-            'chat_id': _chat_id(),
-            'text': order_text(order),
-            'reply_markup': {'inline_keyboard': [[
-                {'text': '✅ Accept', 'callback_data': f'accept:{order.id}'},
-                {'text': '❌ Reject', 'callback_data': f'reject:{order.id}'},
-            ]]},
-        })
-    except Exception:
-        pass  # an alert failure must never block checkout
 
 
 def whatsapp_link(order):
@@ -72,17 +82,51 @@ def whatsapp_link(order):
         digits = '91' + digits[1:]
     if len(digits) < 11:
         return None
-    if order.status == 'confirmed':
-        text = (f"Hi {order.customer_name}, your Rose Cakes order #{order.id} is confirmed. "
-                f"Pickup on {order.pickup_date:%a %d %b}. Total ₹{order.total_amount}, pay at pickup. Thank you!")
-    else:
-        text = (f"Hi {order.customer_name}, sorry, we can't take your Rose Cakes order #{order.id} "
-                f"for {order.pickup_date:%a %d %b}. Please message us to choose another date.")
+    day = f"{order.pickup_date:%a %d %b}"
+    texts = {
+        'confirmed': (f"Hi {order.customer_name}, your Rose Cakes order #{order.id} is confirmed. "
+                      f"Pickup on {day}. Total ₹{order.total_amount}, pay at pickup. Thank you!\n"
+                      f"നിങ്ങളുടെ ഓർഡർ സ്ഥിരീകരിച്ചു. {day} എടുക്കാം. നന്ദി!"),
+        'cancelled': (f"Hi {order.customer_name}, sorry, we can't take your Rose Cakes order #{order.id} "
+                      f"for {day}. Please message us to choose another date.\n"
+                      f"ക്ഷമിക്കണം, ഈ ദിവസം ഓർഡർ എടുക്കാൻ കഴിയില്ല. മറ്റൊരു ദിവസം തിരഞ്ഞെടുക്കാൻ മെസ്സേജ് ചെയ്യൂ."),
+        'ready_for_pickup': (f"Hi {order.customer_name}, your Rose Cakes order #{order.id} is ready for pickup! "
+                             f"Total ₹{order.total_amount}.\nനിങ്ങളുടെ കേക്ക് തയ്യാറാണ്, വന്ന് എടുക്കാം!"),
+    }
+    text = texts.get(order.status)
+    if not text:
+        return None
     return f"https://wa.me/{digits}?text={urllib.parse.quote(text)}"
 
 
+def buttons_for(order):
+    """Inline keyboard for the order's current status."""
+    rows = []
+    if order.status == 'pending':
+        rows.append([{'text': '✅ Accept · സ്വീകരിക്കുക', 'callback_data': f'accept:{order.id}'},
+                     {'text': '❌ Reject · നിരസിക്കുക', 'callback_data': f'reject:{order.id}'}])
+    link = whatsapp_link(order)
+    if link:
+        rows.append([{'text': '💬 WhatsApp customer · ഉപഭോക്താവിനെ അറിയിക്കുക', 'url': link}])
+    if order.status in ('confirmed', 'processing'):
+        rows.append([{'text': '🎂 Ready · തയ്യാർ', 'callback_data': f'ready:{order.id}'}])
+    elif order.status == 'ready_for_pickup':
+        rows.append([{'text': '📦 Picked up · കൈപ്പറ്റി', 'callback_data': f'done:{order.id}'}])
+    return {'inline_keyboard': rows}
+
+
+def send_new_order_alert(order):
+    if not _token() or not _chat_id():
+        return
+    try:
+        call('sendMessage', {'chat_id': _chat_id(), 'text': order_text(order),
+                             'reply_markup': buttons_for(order)})
+    except Exception:
+        pass  # an alert failure must never block checkout
+
+
 def handle_callback(callback):
-    """Apply an Accept/Reject press. Returns the reply text shown to the owner."""
+    """Apply a button press. Returns the reply text; stores the updated order in callback['_order']."""
     chat = str(callback.get('message', {}).get('chat', {}).get('id', ''))
     if not _chat_id() or chat != _chat_id():
         return 'Not allowed.'
@@ -91,14 +135,14 @@ def handle_callback(callback):
         order_id = int(raw_id)
     except ValueError:
         return 'Unknown button.'
-    new_status = {'accept': 'confirmed', 'reject': 'cancelled'}.get(action)
-    if not new_status:
+    if action not in ACTIONS:
         return 'Unknown button.'
+    allowed, new_status, reply = ACTIONS[action]
     with transaction.atomic():
         order = Order.objects.select_for_update().filter(id=order_id).first()
         if order is None:
             return 'Order not found.'
-        if order.status != 'pending':
+        if order.status not in allowed:
             return f'Order #{order.id} is already {order.get_status_display()}.'
         order.status = new_status
         order.save(update_fields=['status', 'updated_at'])
@@ -108,19 +152,46 @@ def handle_callback(callback):
     except Exception:
         pass
     callback['_order'] = order
-    return f"Order #{order.id} {'ACCEPTED ✅' if action == 'accept' else 'REJECTED ❌'}"
+    return f"Order #{order.id} {reply}"
+
+
+def send_admin_status_alert(order, by=''):
+    """Tell the owner's Telegram that an order was changed in the admin page."""
+    if not _token() or not _chat_id():
+        return
+    who = f" by {by}" if by else ''
+    text = f"✏️ Changed in admin{who} · അഡ്മിനിൽ മാറ്റി\n\n{order_text(order)}"
+    try:
+        call('sendMessage', {'chat_id': _chat_id(), 'text': text, 'reply_markup': buttons_for(order)})
+    except Exception:
+        pass
+
+
+def daily_summary_text(today=None):
+    today = today or timezone.localdate()
+    qs = Order.objects.exclude(status__in=['cancelled', 'picked_up'])
+    pending = qs.filter(status='pending').count()
+    to_bake = qs.filter(status__in=['confirmed', 'processing'], pickup_date__lte=today + timedelta(days=1))
+    ready = qs.filter(status='ready_for_pickup').count()
+    lines = [f"☀️ Good morning · സുപ്രഭാതം — {today:%a %d %b}",
+             f"🕐 Waiting for answer · മറുപടി കാത്തിരിക്കുന്നവ: {pending}",
+             f"🎂 To bake today/tomorrow · ഇന്ന്/നാളെ ഉണ്ടാക്കേണ്ടവ: {to_bake.count()}",
+             f"📦 Ready for pickup · എടുക്കാൻ തയ്യാർ: {ready}"]
+    for o in to_bake.order_by('pickup_date')[:10]:
+        lines.append(f"   #{o.id} {o.customer_name} · {o.pickup_date:%a %d %b}")
+    return "\n".join(lines)
 
 
 def send_class_enquiry_alert(enquiry):
     if not _token() or not _chat_id():
         return
     text = "\n".join([
-        "👩‍🍳 New baking class enquiry",
-        f"Class: {enquiry.baking_class or 'Not sure yet'}",
-        f"Name: {enquiry.name}",
-        f"Phone: {enquiry.phone}",
-        f"People: {enquiry.people}",
-        f"Message: {enquiry.message or '-'}",
+        "👩‍🍳 New baking class enquiry · പുതിയ ക്ലാസ് അന്വേഷണം",
+        f"Class · ക്ലാസ്: {enquiry.baking_class or 'Not sure yet'}",
+        f"Name · പേര്: {enquiry.name}",
+        f"Phone · ഫോൺ: {enquiry.phone}",
+        f"People · ആളുകൾ: {enquiry.people}",
+        f"Message · സന്ദേശം: {enquiry.message or '-'}",
     ])
     try:
         call('sendMessage', {'chat_id': _chat_id(), 'text': text})
