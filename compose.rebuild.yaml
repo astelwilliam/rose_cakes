@@ -1,0 +1,42 @@
+name: rose-cakes-rebuild
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: rose_rebuild
+      POSTGRES_USER: rose_rebuild
+      POSTGRES_PASSWORD: ${REBUILD_DB_PASSWORD:?Set REBUILD_DB_PASSWORD in .env.rebuild}
+    volumes:
+      - rebuild_database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rose_rebuild -d rose_rebuild"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  web:
+    build:
+      context: ./rose_cakes-master
+      dockerfile: Dockerfile.rebuild
+    environment:
+      DJANGO_SETTINGS_MODULE: cake_store.settings_rebuild
+      POSTGRES_DB: rose_rebuild
+      POSTGRES_USER: rose_rebuild
+      POSTGRES_PASSWORD: ${REBUILD_DB_PASSWORD:?Set REBUILD_DB_PASSWORD in .env.rebuild}
+      POSTGRES_HOST: db
+      EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - rebuild_media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    init: true
+volumes:
+  rebuild_database:
+  rebuild_media:
