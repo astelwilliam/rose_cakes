@@ -1,6 +1,18 @@
 {% extends 'rose_cakes/base.html' %}
 {% block title %}Privacy policy | Rose Cakes{% endblock %}
 {% block content %}
-<section class="container py-5"><h1>Privacy policy</h1>
-<p>This policy is pending owner approval. This development preview is not ready to accept real customer information or orders.</p></section>
+<section class="policy-page"><header class="page-heading"><h1>Privacy policy</h1><p>Last updated 12 December 2026</p></header>
+<h2>What we collect</h2>
+<p>When you order, we collect your name, email address, WhatsApp number, pickup date and the cakes you choose. If you send a baking class enquiry, we collect your name, phone number and message. If you create an account, we also keep your login details (your password is stored encrypted).</p>
+<h2>How we use it</h2>
+<p>Only to prepare your order or answer your enquiry, and to contact you about it on WhatsApp, by phone or by email. We do not sell your details or send advertising.</p>
+<h2>Who sees it</h2>
+<p>Only the Rose Cakes owner. New orders and enquiries are sent to the owner's phone through Telegram so we can reply quickly. Our website host stores the data securely.</p>
+<h2>Cookies</h2>
+<p>We only use the cookies the website needs to work: your cart, your login and security checks. We do not use tracking or advertising cookies. The map on our home page is provided by Google Maps, which may set its own cookies.</p>
+<h2>How long we keep it</h2>
+<p>We keep order details for our records. You can ask us at any time to see, correct or delete your details.</p>
+<h2>Contact</h2>
+<p>For any privacy question, message us on WhatsApp{% if site_settings.whatsapp_number %} at {{ site_settings.whatsapp_number }}{% endif %}{% if site_settings.phone_number %} or call {{ site_settings.phone_number }}{% endif %}.</p>
+</section>
 {% endblock %}

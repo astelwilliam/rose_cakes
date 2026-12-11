@@ -23,8 +23,10 @@ class FoundationTests(TestCase):
         cls.order = Order.objects.create(customer_name='Test', customer_email='test@example.com', user=cls.owner, total_amount='100.00')
 
     def test_policy_pages(self):
+        self.assertContains(self.client.get(reverse('terms_conditions')), 'Pickup only')
+        self.assertContains(self.client.get(reverse('privacy_policy')), 'We do not sell your details')
         for name in ('privacy_policy', 'terms_conditions'):
-            self.assertContains(self.client.get(reverse(name)), 'pending owner approval')
+            self.assertNotContains(self.client.get(reverse(name)), 'pending owner approval')
 
     def test_invalid_filters(self):
         for name in ('catalog', 'search', 'search_results', 'search_suggestions'):

@@ -86,3 +86,9 @@
 .chip.is-on span{background:rgba(255,255,255,.25);color:#fff}
 .chip-offer{border-color:var(--rose);color:var(--rose);font-weight:600}
 @media(max-width:640px){.category-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-18px;padding-inline:18px;scroll-snap-type:x proximity}.category-chips::-webkit-scrollbar{display:none}.chip{scroll-snap-align:start}.search-go{padding:10px 14px}}
+
+/* policy pages */
+.policy-page{max-width:760px;padding-bottom:30px}
+.policy-page h2{font-size:1.45rem;margin:30px 0 10px}
+.policy-page ul{padding-left:20px}
+.policy-page li{margin:6px 0}

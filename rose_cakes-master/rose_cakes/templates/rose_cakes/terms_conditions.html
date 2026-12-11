@@ -1,6 +1,27 @@
 {% extends 'rose_cakes/base.html' %}
 {% block title %}Terms and conditions | Rose Cakes{% endblock %}
 {% block content %}
-<section class="container py-5"><h1>Terms and conditions</h1>
-<p>These terms are pending owner approval. Ordering, pickup, cancellation and refund terms will be published before launch.</p></section>
+<section class="policy-page"><header class="page-heading"><h1>Terms and conditions</h1><p>Last updated 12 December 2026</p></header>
+<h2>Home-made cakes</h2>
+<p>Rose Cakes is a small home bakery in Fort Kochi. Every cake is baked to order in our home kitchen.</p>
+<h2>Ordering</h2>
+<ul><li>You can place an order on this website at any time.</li>
+<li>The pickup date must be at least 24 hours after you order, so we have time to bake.</li>
+<li>Your order is confirmed only when we accept it. We will message you on WhatsApp. If we cannot take it for your date, we will tell you and you can choose another day.</li>
+<li>For custom or theme cakes, the final price depends on the design. We confirm it with you on WhatsApp before baking.</li></ul>
+<h2>Pickup only</h2>
+<p>We do not deliver for now. Please collect your cake from our home{% if site_settings.address %}: {{ site_settings.address|linebreaksbr }}{% endif %}. Pickup hours are 9 AM to 10 PM. Please bring your order number.</p>
+<h2>Prices, offers and payment</h2>
+<ul><li>All prices are in Indian rupees (₹).</li>
+<li>Offers and coupons are applied at checkout. Only one discount is used per order: the best one for you.</li>
+<li>Payment is made when you pick up your cake.</li></ul>
+<h2>Changes and cancellations</h2>
+<p>To change or cancel an order, please message or call us on WhatsApp{% if site_settings.whatsapp_number %} at {{ site_settings.whatsapp_number }}{% endif %} as early as possible. Once baking has started, changes may not be possible.</p>
+<h2>Allergies</h2>
+<p>Our cakes are made in a home kitchen that uses eggs, milk, butter, wheat flour and nuts. If you have an allergy, please tell us before you order and ask about the ingredients.</p>
+<h2>Baking classes</h2>
+<p>Class enquiries made on this website are not bookings. We will contact you to confirm dates, fees and seats.</p>
+<h2>Contact</h2>
+<p>Questions? Message us on WhatsApp{% if site_settings.phone_number %} or call {{ site_settings.phone_number }}{% endif %}.</p>
+</section>
 {% endblock %}
