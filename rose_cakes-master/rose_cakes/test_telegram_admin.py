@@ -170,3 +170,57 @@ class OfferDisplayTests(TestCase):
         self.assertEqual(html.count('class="offer-badge"'), 1)
         self.assertIn('10% off this cake', self.client.get(f'/cake/{plum.id}/').content.decode())
         self.assertNotIn('offer-note', self.client.get(f'/cake/{choc.id}/').content.decode())
+
+
+class CatalogSearchTests(TestCase):
+    def setUp(self):
+        from .models import Category
+        self.bday = Category.objects.create(name='Birthday')
+        self.xmas = Category.objects.create(name='Christmas')
+        Category.objects.create(name='Empty one')
+        for name, cat in (('Chocolate truffle', self.bday), ('Plum cake', self.xmas), ('Rich plum cake', self.xmas)):
+            c = Cake.objects.create(name=name, description='home made', price=400, category=cat)
+            CakeVariant.objects.create(cake=c, sku=name, weight=1, price=400)
+
+    def test_chips_counts_hide_empty_category(self):
+        html = self.client.get('/catalog/').content.decode()
+        self.assertIn('Christmas <span>2</span>', html)
+        self.assertNotIn('Empty one', html)
+
+    def test_word_search_and_category(self):
+        r = self.client.get('/catalog/', {'q': 'rich plum'})
+        self.assertContains(r, 'Rich plum cake'); self.assertNotContains(r, '>Plum cake<')
+        r = self.client.get('/catalog/', {'category': self.bday.id})
+        self.assertContains(r, 'Chocolate truffle'); self.assertNotContains(r, 'Rich plum cake</a>')
+
+    def test_live_search_returns_results_only(self):
+        r = self.client.get('/catalog/', {'q': 'plum'}, HTTP_X_LIVE_SEARCH='1')
+        body = r.content.decode()
+        self.assertIn('2 cakes', body); self.assertNotIn('<header', body)
+
+    def test_on_offer_filter(self):
+        from .models import SpecialOffer
+        now = timezone.now()
+        o = SpecialOffer.objects.create(title='Plum week', description='x', discount_percentage=10,
+                                        valid_from=now - timedelta(hours=1), valid_until=now + timedelta(days=2))
+        o.cakes.set(Cake.objects.filter(name='Plum cake'))
+        r = self.client.get('/catalog/', {'offer': '1'})
+        self.assertContains(r, '1 cake'); self.assertContains(r, 'Plum cake')
+
+
+@override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_CHAT_ID=str(OWNER))
+@patch('rose_cakes.telegram_alerts.call')
+class TelegramCategoryTests(TestCase):
+    def setUp(self):
+        tga.STATE.clear()
+        self.cake = Cake.objects.create(name='Avengers', description='x', price=500)
+
+    def test_set_existing_and_new_category(self, call):
+        from .models import Category
+        bday = Category.objects.create(name='Birthday')
+        tga.handle_callback(cb(f'setcat:{self.cake.id}-{bday.id}'))
+        self.cake.refresh_from_db(); self.assertEqual(self.cake.category, bday)
+        tga.handle_callback(cb(f'catnew:{self.cake.id}'))
+        tga.handle_message(msg('Theme cakes'))
+        self.cake.refresh_from_db(); self.assertEqual(self.cake.category.name, 'Theme cakes')
+        self.assertEqual(tga.handle_callback(cb(f'setcat:{self.cake.id}-{bday.id}', chat=999)), 'Not allowed.')

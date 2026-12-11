@@ -3,7 +3,7 @@ import secrets
 from django import forms
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Min, Q
+from django.db.models import Count, Min, Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -36,14 +36,27 @@ def catalog(request):
     if category and (not category.isascii() or not category.isdecimal() or len(category) > 19 or not 0 < int(category) <= 9223372036854775807):
         return HttpResponseBadRequest('Invalid category. Return to the menu and choose a category.')
     query = request.GET.get('q', '').strip()[:200]
-    cakes = product_list()
+    on_offer = request.GET.get('offer') == '1'
+    all_cakes = product_list()
+    cakes = all_cakes
     if category:
         cakes = cakes.filter(category_id=category)
+    if on_offer:
+        from .context_processors import live_offers
+        _, offer_map = live_offers()
+        if 'all' not in offer_map:
+            cakes = cakes.filter(id__in=[k for k in offer_map if k != 'all'])
     if query:
-        cakes = cakes.filter(Q(name__icontains=query) | Q(description__icontains=query) | Q(category__name__icontains=query))
-    page = Paginator(cakes.order_by('name', 'pk'), 12).get_page(request.GET.get('page'))
-    return render(request, 'rose_cakes/catalog.html', {'cakes': page, 'page_obj': page,
-                  'categories': Category.objects.order_by('name'), 'selected_category': category, 'query': query})
+        for word in query.split()[:5]:
+            cakes = cakes.filter(Q(name__icontains=word) | Q(description__icontains=word) | Q(category__name__icontains=word))
+    page = Paginator(cakes.order_by('category__name', 'name', 'pk'), 24).get_page(request.GET.get('page'))
+    categories = (Category.objects.filter(cake__in=all_cakes.values('pk')).annotate(n=Count('cake', distinct=True))
+                  .filter(n__gt=0).order_by('name'))
+    context = {'cakes': page, 'page_obj': page, 'categories': categories, 'selected_category': category,
+               'query': query, 'on_offer': on_offer, 'total_cakes': all_cakes.count()}
+    if request.headers.get('x-live-search') == '1':
+        return render(request, 'rose_cakes/partials/catalog_results.html', context)
+    return render(request, 'rose_cakes/catalog.html', context)
 
 
 def detail_response(request, cake, form=None, status=200, selected_variant=''):

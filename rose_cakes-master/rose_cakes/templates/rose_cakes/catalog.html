@@ -1,6 +1,17 @@
 {% extends 'rose_cakes/base.html' %}{% block title %}The cake menu · Rose Cakes{% endblock %}
 {% block content %}<header class="page-heading"><h1>The cake menu</h1><p>Something to share. Something to celebrate.</p></header>
-<form method="get" class="menu-filters" role="search"><div><label for="cake-search">Find a cake</label><input id="cake-search" name="q" type="search" maxlength="200" placeholder="Try chocolate or vanilla" value="{{ query }}"></div><div><label for="category">Category</label><select id="category" name="category"><option value="">All cakes</option>{% for category in categories %}<option value="{{ category.pk }}" {% if selected_category == category.pk|stringformat:'s' %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</select></div><button class="button" type="submit">Find cakes</button>{% if query or selected_category %}<a href="{% url 'catalog' %}">Clear filters</a>{% endif %}</form>
-<p class="result-count" role="status">{{ page_obj.paginator.count }} cake{{ page_obj.paginator.count|pluralize }}{% if query %} matching “{{ query }}”{% endif %}</p>
-<div class="product-grid">{% for cake in cakes %}{% include 'rose_cakes/partials/product_card.html' %}{% empty %}<div class="empty-state"><h2>No cakes found.</h2><p>Try a different name or choose another category.</p><a href="{% url 'catalog' %}">Browse all cakes</a></div>{% endfor %}</div>
-{% if page_obj.has_other_pages %}<nav class="pagination" aria-label="Cake menu pages">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&amp;category={{ selected_category|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&amp;category={{ selected_category|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}{% endblock %}
+<form method="get" action="{% url 'catalog' %}" class="menu-search" role="search" data-live-search>
+<label for="cake-search" class="sr-only">Find a cake</label>
+<div class="search-box"><span class="search-icon" aria-hidden="true">🔍</span><input id="cake-search" name="q" type="search" maxlength="200" placeholder="Search plum, chocolate…" value="{{ query }}" autocomplete="off" enterkeyhint="search">{% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}{% if on_offer %}<input type="hidden" name="offer" value="1">{% endif %}<button class="search-go" type="submit">Search</button></div>
+</form>
+<nav class="category-chips" aria-label="Cake categories">
+<a href="?q={{ query|urlencode }}" class="chip{% if not selected_category and not on_offer %} is-on{% endif %}"{% if not selected_category and not on_offer %} aria-current="page"{% endif %}>All cakes <span>{{ total_cakes }}</span></a>
+{% if live_offers %}<a href="?q={{ query|urlencode }}&amp;offer=1" class="chip chip-offer{% if on_offer %} is-on{% endif %}"{% if on_offer %} aria-current="page"{% endif %}>🎁 On offer</a>{% endif %}
+{% for category in categories %}<a href="?q={{ query|urlencode }}&amp;category={{ category.pk }}" class="chip{% if selected_category == category.pk|stringformat:'s' %} is-on{% endif %}"{% if selected_category == category.pk|stringformat:'s' %} aria-current="page"{% endif %}>{{ category.name }} <span>{{ category.n }}</span></a>{% endfor %}
+</nav>
+<div id="catalog-results">{% include 'rose_cakes/partials/catalog_results.html' %}</div>
+<script>(()=>{const f=document.querySelector('[data-live-search]');if(!f||!window.fetch)return;const q=f.querySelector('input[name=q]'),out=document.getElementById('catalog-results');let t,ctl;
+q.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(async()=>{const url=f.action+'?'+new URLSearchParams(new FormData(f));ctl&&ctl.abort();ctl=new AbortController();
+try{const r=await fetch(url,{headers:{'x-live-search':'1'},signal:ctl.signal});if(!r.ok)return;out.innerHTML=await r.text();history.replaceState(null,'',url);
+document.querySelectorAll('.category-chips a').forEach(a=>{const u=new URL(a.href);u.searchParams.set('q',q.value);a.href=u.pathname+u.search})}catch(e){}},300)})})();</script>
+{% endblock %}

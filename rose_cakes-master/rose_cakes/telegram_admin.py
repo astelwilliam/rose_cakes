@@ -9,7 +9,7 @@ from django.db.models import Min
 from django.utils import timezone
 
 from . import telegram_alerts as tg
-from .models import BakingClass, Cake, CakeVariant, ClassEnquiry, ClassMedia, Coupon, Order, SpecialOffer
+from .models import BakingClass, Cake, Category, CakeVariant, ClassEnquiry, ClassMedia, Coupon, Order, SpecialOffer
 
 B_TODAY = '📋 Today & tomorrow · ഇന്ന്/നാളെ'
 B_WAITING = '⏳ Waiting · കാത്തിരിക്കുന്നവ'
@@ -95,7 +95,7 @@ def cake_list(chat):
 
 
 def cake_text(cake):
-    lines = [f"🎂 {cake.name}",
+    lines = [f"🎂 {cake.name}", f"📂 {cake.category.name if cake.category else 'No category · വിഭാഗം ഇല്ല'}",
              ('🟢 On the menu · മെനുവിൽ ഉണ്ട്' if cake.active else '⚪ Hidden · മറച്ചിരിക്കുന്നു'), '']
     for v in cake.variants.all():
         lines.append(f"• {fmt(v.weight)} kg — ₹{fmt(v.price)}{'' if v.available else ' (off)'}")
@@ -105,6 +105,8 @@ def cake_text(cake):
 def cake_buttons(cake):
     rows = [[{'text': f"✏️ ₹ {fmt(v.weight)} kg · വില മാറ്റുക", 'callback_data': f'price:{v.id}'}]
             for v in cake.variants.all()]
+    rows.append([{'text': f"📂 Category · വിഭാഗം: {cake.category.name if cake.category else '—'}",
+                  'callback_data': f'catpick:{cake.id}'}])
     if cake.active:
         rows.append([{'text': '⚪ Hide (sold out) · മറയ്ക്കുക', 'callback_data': f'cakeoff:{cake.id}'}])
     else:
@@ -164,6 +166,8 @@ def download_file(file_id):
 def handle_callback(cb):
     """Cake buttons. Returns reply text if handled, else None."""
     data = cb.get('data', '')
+    if data.split(':', 1)[0] in ('catpick', 'setcat', 'catnew'):
+        return category_callback(cb)
     if data.split(':', 1)[0] in STEP2_CALLBACKS:
         return step2_callback(cb)
     if not data.split(':', 1)[0] in ('cake', 'cakeon', 'cakeoff', 'price'):
@@ -299,6 +303,19 @@ def handle_message(msg):
         STATE.pop(key, None)
         say(chat, f"✅ Added to the menu · മെനുവിൽ ചേർത്തു: {cake.name}", MENU)
         send_cake(chat, cake)
+        send_category_picker(chat, cake)
+        return True
+    if step == 'cat_new':
+        name = text.strip()[:100]
+        if not name:
+            say(chat, 'Type the category name. · വിഭാഗത്തിന്റെ പേര് ടൈപ്പ് ചെയ്യൂ.', CANCEL_KB)
+            return True
+        cat = Category.objects.filter(name__iexact=name).first() or Category.objects.create(name=name)
+        cake = Cake.objects.get(id=state['cake'])
+        cake.category = cat
+        cake.save(update_fields=['category'])
+        STATE.pop(key, None)
+        say(chat, f"✅ {cake.name} → 📂 {cat.name}", MENU)
         return True
 
     if re.fullmatch(r'#?\d+', text):
@@ -609,3 +626,47 @@ def step2_message(chat, key, state, msg, text):
         m = ClassMedia.objects.create(caption=(msg.get('caption') or '')[:150], is_published=True)
         m.file.save(f"tg-{m.id}.{'mp4' if is_video else 'jpg'}", ContentFile(data), save=True)
         return say(chat, '✅ Added to the class gallery · ഗാലറിയിൽ ചേർത്തു. Send more or tap Cancel.', CANCEL_KB)
+
+
+# ---------- categories ----------
+
+def send_category_picker(chat, cake):
+    cats = Category.objects.exclude(name='Development samples').order_by('name')
+    rows = [[{'text': f"{'✅ ' if cake.category_id == c.id else ''}{c.name}", 'callback_data': f'setcat:{cake.id}-{c.id}'}]
+            for c in cats]
+    rows.append([{'text': '➕ New category · പുതിയ വിഭാഗം', 'callback_data': f'catnew:{cake.id}'}])
+    say(chat, f"📂 Category for {cake.name}? · {cake.name} ഏത് വിഭാഗം?", {'inline_keyboard': rows})
+
+
+def category_callback(cb):
+    chat = cb.get('message', {}).get('chat', {}).get('id')
+    if not is_owner(chat):
+        return 'Not allowed.'
+    kind, raw = cb.get('data', '').split(':', 1)
+    try:
+        if kind == 'setcat':
+            cake_id, cat_id = (int(x) for x in raw.split('-', 1))
+        else:
+            cake_id, cat_id = int(raw), None
+    except ValueError:
+        return 'Unknown button.'
+    cake = Cake.objects.filter(id=cake_id, is_demo=False).first()
+    if cake is None:
+        return 'Not found.'
+    if kind == 'catpick':
+        send_category_picker(chat, cake)
+        return 'Choose · തിരഞ്ഞെടുക്കൂ'
+    if kind == 'catnew':
+        STATE[str(chat)] = {'step': 'cat_new', 'cake': cake.id}
+        say(chat, 'New category name? Example: Wedding cakes · പുതിയ വിഭാഗത്തിന്റെ പേര്?', CANCEL_KB)
+        return 'Type the name'
+    cat = Category.objects.filter(id=cat_id).first()
+    if cat is None:
+        return 'Not found.'
+    cake.category = cat
+    cake.save(update_fields=['category'])
+    msg = cb.get('message') or {}
+    if msg.get('message_id'):
+        tg.call('editMessageText', {'chat_id': chat, 'message_id': msg['message_id'],
+                                    'text': f"✅ {cake.name} → 📂 {cat.name}"})
+    return f'✅ {cat.name}'

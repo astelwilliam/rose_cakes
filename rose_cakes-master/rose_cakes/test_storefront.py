@@ -47,9 +47,9 @@ class StorefrontTests(TestCase):
         response = self.client.get(reverse('catalog'), {'q': 'chocolate', 'category': self.category.pk})
         self.assertContains(response, 'Chocolate cake')
         self.assertContains(self.client.get(reverse('catalog'), {'q': 'not-present'}), 'No cakes found')
-        for index in range(13):
+        for index in range(25):
             Cake.objects.create(name=f'Extra {index:02}', description='Test', price=1)
-        self.assertEqual(len(self.client.get(reverse('catalog')).context['cakes']), 12)
+        self.assertEqual(len(self.client.get(reverse('catalog')).context['cakes']), 24)
         self.assertEqual(len(self.client.get(reverse('catalog'), {'page': 2}).context['cakes']), 2)
         self.assertEqual(self.client.get(reverse('catalog'), {'page': 'bad'}).status_code, 200)
 
