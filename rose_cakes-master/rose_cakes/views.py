@@ -150,7 +150,7 @@ def checkout(request):
         return redirect('cart')
     cart_items = cart_state['cart_items']
     total = cart_state['total']
-    summary = discount_summary(total, request.session.get('coupon_code', ''))
+    summary = discount_summary(total, request.session.get('coupon_code', ''), cart_items)
     if summary['coupon_error']:
         messages.error(request, summary['coupon_error'] + ' Remove or replace it in your cart.')
         return redirect('cart')

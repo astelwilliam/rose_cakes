@@ -78,13 +78,25 @@ def read_cart(request):
     return {'cart_items': rows, 'total': total, 'blocked': not rows or any(row['problem'] for row in rows)}
 
 
-def discount_summary(total, code=''):
+def offer_base(offer, total, items):
+    """Amount an offer applies to: whole cart, or only its chosen cakes."""
+    cake_ids = {c.id for c in offer.cakes.all()}
+    if not cake_ids:
+        return total
+    return sum((row['subtotal'] for row in items or [] if row.get('cake') and row['cake'].id in cake_ids),
+               Decimal('0.00'))
+
+
+def discount_summary(total, code='', items=None):
     """One best discount, shared by cart and the existing checkout."""
     now = timezone.now()
     offer, coupon = None, None
     amount = Decimal('0.00')
-    for candidate in SpecialOffer.objects.filter(active=True, valid_from__lte=now, valid_until__gte=now):
-        value = max(Decimal('0.00'), min(total, candidate.get_discount_amount(total)))
+    for candidate in SpecialOffer.objects.filter(active=True, valid_from__lte=now, valid_until__gte=now).prefetch_related('cakes'):
+        base = offer_base(candidate, total, items)
+        if not base:
+            continue
+        value = max(Decimal('0.00'), min(base, candidate.get_discount_amount(base)))
         if value > amount:
             offer, amount = candidate, value
     error = ''

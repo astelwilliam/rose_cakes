@@ -69,3 +69,86 @@ class TelegramAdminTests(TestCase):
     def test_cancel_clears_flow(self, call):
         tga.handle_message(msg(tga.B_ADD)); tga.handle_message(msg(tga.B_CANCEL))
         self.assertNotIn(str(OWNER), tga.STATE)
+
+
+@override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_CHAT_ID=str(OWNER))
+@patch('rose_cakes.telegram_alerts.call')
+class TelegramStep2Tests(TestCase):
+    def setUp(self):
+        tga.STATE.clear()
+
+    def run_flow(self, button, *texts):
+        tga.handle_callback(cb(button))
+        for t in texts:
+            tga.handle_message(msg(t))
+
+    def test_offer_create_and_stop(self, call):
+        from .models import SpecialOffer
+        self.run_flow('offernew:0', 'Christmas sale')
+        tga.handle_callback(cb('offcakedone:0'))
+        for t in ('200', '10', '20'):
+            tga.handle_message(msg(t))
+        o = SpecialOffer.objects.get(title='Christmas sale')
+        self.assertEqual(o.discount_percentage, 10); self.assertTrue(o.is_valid())
+        self.assertEqual(timezone.localtime(o.valid_until).date(), timezone.localdate() + timedelta(days=20))
+        tga.handle_callback(cb(f'offeroff:{o.id}'))
+        o.refresh_from_db(); self.assertFalse(o.active)
+
+    def test_coupon_create_duplicate_and_stop(self, call):
+        from .models import Coupon
+        self.run_flow('couponnew:0', 'xmas-10', '15', '7')
+        c = Coupon.objects.get(code='XMAS10'); self.assertEqual(c.discount_percentage, 15)
+        self.run_flow('couponnew:0', 'XMAS10')
+        self.assertEqual(tga.STATE[str(OWNER)]['step'], 'coupon_code')
+        tga.handle_callback(cb(f'couponoff:{c.id}'))
+        c.refresh_from_db(); self.assertFalse(c.active)
+
+    def test_class_post_and_enquiry_done(self, call):
+        from .models import BakingClass, ClassEnquiry
+        self.run_flow('classnew:0', 'Cupcake workshop', 'Learn 3 cupcakes', '1200', 'skip')
+        c = BakingClass.objects.get(title='Cupcake workshop')
+        self.assertEqual(c.price, Decimal('1200')); self.assertTrue(c.is_published)
+        tga.handle_callback(cb(f'classoff:{c.id}')); c.refresh_from_db(); self.assertFalse(c.is_published)
+        e = ClassEnquiry.objects.create(name='Mini', phone='9847012345', baking_class=c)
+        tga.handle_callback(cb('enq:0'))
+        self.assertTrue(any('Mini' in t for t in [x.args[1].get('text', '') for x in call.call_args_list]))
+        tga.handle_callback(cb(f'enqdone:{e.id}')); e.refresh_from_db(); self.assertTrue(e.handled)
+
+    @patch('rose_cakes.telegram_admin.download_file', return_value=b'\xff\xd8jpegdata')
+    def test_gallery_photo(self, dl, call):
+        from .models import ClassMedia
+        tga.handle_callback(cb('gallery:0'))
+        tga.handle_message(msg(photo=[{'file_id': 'a'}, {'file_id': 'b'}], caption='Day 1'))
+        m = ClassMedia.objects.get(caption='Day 1'); self.assertTrue(m.file.name.endswith('.jpg'))
+        dl.assert_called_with('b')
+        self.assertEqual(tga.STATE[str(OWNER)]['step'], 'gallery')
+
+    def test_stranger_blocked(self, call):
+        self.assertEqual(tga.handle_callback(cb('offernew:0', chat=999)), 'Not allowed.')
+
+
+@override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_CHAT_ID=str(OWNER))
+@patch('rose_cakes.telegram_alerts.call')
+class OfferForCakeTests(TestCase):
+    def setUp(self):
+        tga.STATE.clear()
+        self.plum = Cake.objects.create(name='Plum', description='x', price=400)
+        self.choc = Cake.objects.create(name='Choc', description='x', price=1000)
+
+    def test_offer_on_one_cake_discounts_only_that_cake(self, call):
+        from .cart_service import discount_summary
+        from .models import SpecialOffer
+        tga.handle_callback(cb('offernew:0'))
+        tga.handle_message(msg('Plum week'))
+        tga.handle_callback(cb(f'offcake:{self.plum.id}'))
+        tga.handle_callback(cb(f'offcake:{self.choc.id}'))
+        tga.handle_callback(cb(f'offcake:{self.choc.id}'))  # untick
+        tga.handle_callback(cb('offcakedone:0'))
+        tga.handle_message(msg('10')); tga.handle_message(msg('5'))
+        o = SpecialOffer.objects.get(title='Plum week')
+        self.assertEqual(list(o.cakes.all()), [self.plum])
+        items = [{'cake': self.plum, 'subtotal': Decimal('400')}, {'cake': self.choc, 'subtotal': Decimal('1000')}]
+        s = discount_summary(Decimal('1400'), '', items)
+        self.assertEqual(s['discount_amount'], Decimal('40.00'))
+        s = discount_summary(Decimal('1000'), '', items[1:])
+        self.assertEqual(s['discount_amount'], Decimal('0.00'))

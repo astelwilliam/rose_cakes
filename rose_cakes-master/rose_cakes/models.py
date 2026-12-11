@@ -74,6 +74,7 @@ class SpecialOffer(models.Model):
     valid_from = models.DateTimeField()
     valid_until = models.DateTimeField()
     image = models.ImageField(upload_to='offers/', blank=True, null=True)
+    cakes = models.ManyToManyField('Cake', blank=True, related_name='offers', help_text='Leave empty for all cakes.')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

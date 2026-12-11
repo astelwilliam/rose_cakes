@@ -102,7 +102,7 @@ def buy_now(request, cake_id):
 
 def cart(request):
     context = read_cart(request)
-    context.update(discount_summary(context['total'], request.session.get('coupon_code', '')))
+    context.update(discount_summary(context['total'], request.session.get('coupon_code', ''), context['cart_items']))
     return render(request, 'rose_cakes/cart.html', context)
 
 
@@ -153,7 +153,8 @@ def remove_cart_item(request, key):
 @require_POST
 def apply_coupon(request):
     code = request.POST.get('coupon_code', '').strip().upper()[:20]
-    summary = discount_summary(read_cart(request)['total'], code)
+    cart_state = read_cart(request)
+    summary = discount_summary(cart_state['total'], code, cart_state['cart_items'])
     if summary['coupon_error']:
         messages.error(request, summary['coupon_error'])
     else:

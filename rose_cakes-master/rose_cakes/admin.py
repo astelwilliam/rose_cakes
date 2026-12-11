@@ -34,6 +34,7 @@ class SpecialOfferAdmin(admin.ModelAdmin):
     list_filter = ('active', 'valid_from', 'valid_until')
     search_fields = ('title', 'description')
     list_editable = ('active', 'discount_percentage', 'discount_amount', 'minimum_order_value')
+    filter_horizontal = ('cakes',)
 
 @admin.register(Coupon)
 class CouponAdmin(admin.ModelAdmin):

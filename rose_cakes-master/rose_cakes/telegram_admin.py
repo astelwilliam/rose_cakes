@@ -9,16 +9,19 @@ from django.db.models import Min
 from django.utils import timezone
 
 from . import telegram_alerts as tg
-from .models import Cake, CakeVariant, Order
+from .models import BakingClass, Cake, CakeVariant, ClassEnquiry, ClassMedia, Coupon, Order, SpecialOffer
 
 B_TODAY = '📋 Today & tomorrow · ഇന്ന്/നാളെ'
 B_WAITING = '⏳ Waiting · കാത്തിരിക്കുന്നവ'
 B_FIND = '🔎 Find order · ഓർഡർ തിരയുക'
 B_CAKES = '🎂 Cakes · കേക്കുകൾ'
 B_ADD = '➕ Add cake · കേക്ക് ചേർക്കുക'
+B_OFFERS = '🎁 Offers · ഓഫറുകൾ'
+B_COUPONS = '🏷️ Coupons · കൂപ്പണുകൾ'
+B_CLASSES = '👩‍🍳 Classes · ക്ലാസുകൾ'
 B_CANCEL = '✖️ Cancel · റദ്ദാക്കുക'
 
-MENU = {'keyboard': [[B_TODAY, B_WAITING], [B_FIND, B_CAKES], [B_ADD]], 'resize_keyboard': True, 'is_persistent': True}
+MENU = {'keyboard': [[B_TODAY, B_WAITING], [B_FIND, B_CAKES], [B_ADD, B_OFFERS], [B_COUPONS, B_CLASSES]], 'resize_keyboard': True, 'is_persistent': True}
 CANCEL_KB = {'keyboard': [[B_CANCEL]], 'resize_keyboard': True}
 
 # chat_id -> {'step': ..., ...}; one owner, one bot process, so memory is enough
@@ -136,9 +139,12 @@ def parse_sizes(text):
 
 def download_photo(photos):
     """Biggest Telegram photo size -> bytes, or None."""
-    if not photos:
-        return None
-    info = tg.call('getFile', {'file_id': photos[-1]['file_id']})
+    return download_file(photos[-1]['file_id']) if photos else None
+
+
+def download_file(file_id):
+    """Telegram file (bots may fetch up to 20 MB) -> bytes, or None."""
+    info = tg.call('getFile', {'file_id': file_id})
     path = (info or {}).get('result', {}).get('file_path')
     if not path:
         return None
@@ -152,6 +158,8 @@ def download_photo(photos):
 def handle_callback(cb):
     """Cake buttons. Returns reply text if handled, else None."""
     data = cb.get('data', '')
+    if data.split(':', 1)[0] in STEP2_CALLBACKS:
+        return step2_callback(cb)
     if not data.split(':', 1)[0] in ('cake', 'cakeon', 'cakeoff', 'price'):
         return None
     chat = cb.get('message', {}).get('chat', {}).get('id')
@@ -213,7 +221,17 @@ def handle_message(msg):
         say(chat, 'Send a photo of the cake 📷 (or type "skip").\nകേക്കിന്റെ ഫോട്ടോ അയക്കൂ 📷 (ഇല്ലെങ്കിൽ "skip").', CANCEL_KB)
         return True
 
+    if text == B_OFFERS:
+        STATE.pop(key, None); offer_list(chat); return True
+    if text == B_COUPONS:
+        STATE.pop(key, None); coupon_list(chat); return True
+    if text == B_CLASSES:
+        STATE.pop(key, None); class_menu(chat); return True
+
     step = (state or {}).get('step')
+    if step and step.split('_')[0] in ('offer', 'coupon', 'class', 'gallery'):
+        step2_message(chat, key, state, msg, text)
+        return True
     if step == 'find':
         if find_order(chat, text):
             STATE.pop(key, None)
@@ -277,3 +295,306 @@ def handle_message(msg):
         return True
     say(chat, 'Use the menu below 👇 · താഴെയുള്ള മെനു ഉപയോഗിക്കൂ', MENU)
     return True
+
+
+# ---------- step 2: offers, coupons, classes ----------
+
+STEP2_CALLBACKS = ('offcake', 'offcakeall', 'offcakedone', 'offernew', 'offeroff', 'couponnew', 'couponoff', 'enq', 'enqdone',
+                   'classnew', 'classlist', 'classon', 'classoff', 'gallery')
+SKIP = 'skip'
+
+
+def ends_in(days):
+    end = timezone.localdate() + timedelta(days=days)
+    return timezone.make_aware(timezone.datetime.combine(end, timezone.datetime.max.time()))
+
+
+def parse_int(text, low=1, high=100000):
+    m = re.search(r'\d+', text)
+    if not m:
+        return None
+    n = int(m.group())
+    return n if low <= n <= high else None
+
+
+def wa_link(phone):
+    digits = re.sub(r'\D', '', phone or '')
+    if len(digits) == 10:
+        digits = '91' + digits
+    elif len(digits) == 11 and digits.startswith('0'):
+        digits = '91' + digits[1:]
+    return f'https://wa.me/{digits}' if len(digits) >= 11 else None
+
+
+def offer_list(chat):
+    now = timezone.now()
+    offers = SpecialOffer.objects.filter(active=True, valid_until__gte=now).order_by('valid_until')
+    rows = [[{'text': f"⏹ Stop · നിർത്തുക: {o.title}", 'callback_data': f'offeroff:{o.id}'}] for o in offers]
+    rows.append([{'text': '➕ New offer · പുതിയ ഓഫർ', 'callback_data': 'offernew:0'}])
+    lines = ['🎁 Running offers · നടക്കുന്ന ഓഫറുകൾ'] + [
+        f"• {o.title}: {o.discount_percentage:g}% off · {offer_cakes_label(o)} · "
+        f"till {timezone.localtime(o.valid_until):%d %b}"
+        for o in offers] if offers else ['No offers running. · ഓഫറുകൾ ഇല്ല.']
+    say(chat, '\n'.join(lines), {'inline_keyboard': rows})
+
+
+def offer_cakes_label(offer):
+    names = [c.name for c in offer.cakes.all()]
+    return ', '.join(names) if names else 'all cakes · എല്ലാ കേക്കും'
+
+
+def cake_picker(picks):
+    rows = [[{'text': f"{'✅' if c.id in picks else '⬜'} {c.name}", 'callback_data': f'offcake:{c.id}'}]
+            for c in Cake.objects.filter(is_demo=False, active=True).order_by('name')]
+    rows.append([{'text': '🎂 All cakes · എല്ലാ കേക്കും', 'callback_data': 'offcakeall:0'}])
+    rows.append([{'text': '➡️ Next · അടുത്തത്', 'callback_data': 'offcakedone:0'}])
+    return {'inline_keyboard': rows}
+
+
+PICK_TEXT = ('Which cakes? Tap to tick, then Next. Nothing ticked = all cakes.\n'
+             'ഏതൊക്കെ കേക്കുകൾ? ടിക് ചെയ്ത് Next അമർത്തൂ. ഒന്നും ടിക് ഇല്ലെങ്കിൽ = എല്ലാ കേക്കും.')
+
+
+def coupon_list(chat):
+    coupons = Coupon.objects.filter(active=True, valid_until__gte=timezone.now()).order_by('valid_until')
+    rows = [[{'text': f"⏹ Stop · നിർത്തുക: {c.code}", 'callback_data': f'couponoff:{c.id}'}] for c in coupons]
+    rows.append([{'text': '➕ New coupon · പുതിയ കൂപ്പൺ', 'callback_data': 'couponnew:0'}])
+    lines = ['🏷️ Active coupons · സജീവ കൂപ്പണുകൾ'] + [
+        f"• {c.code}: {c.discount_percentage:g}% off · used {c.used_count}/{c.usage_limit} · "
+        f"till {timezone.localtime(c.valid_until):%d %b}" for c in coupons] if coupons else ['No coupons. · കൂപ്പണുകൾ ഇല്ല.']
+    say(chat, '\n'.join(lines), {'inline_keyboard': rows})
+
+
+def class_menu(chat):
+    waiting = ClassEnquiry.objects.filter(handled=False).count()
+    say(chat, '👩‍🍳 Baking classes · ബേക്കിംഗ് ക്ലാസുകൾ', {'inline_keyboard': [
+        [{'text': f'📨 Enquiries · അന്വേഷണങ്ങൾ ({waiting})', 'callback_data': 'enq:0'}],
+        [{'text': '📚 Classes · ക്ലാസുകൾ', 'callback_data': 'classlist:0'}],
+        [{'text': '➕ Post a class · ക്ലാസ് ചേർക്കുക', 'callback_data': 'classnew:0'}],
+        [{'text': '📷 Add gallery photo/video · ഫോട്ടോ/വീഡിയോ ചേർക്കുക', 'callback_data': 'gallery:0'}],
+    ]})
+
+
+def enquiry_text(e):
+    return '\n'.join([f"📨 {e.name} · {e.phone}",
+                      f"Class · ക്ലാസ്: {e.baking_class or 'Not sure yet'}",
+                      f"People · ആളുകൾ: {e.people}",
+                      f"Message · സന്ദേശം: {e.message or '-'}",
+                      f"{timezone.localtime(e.created_at):%d %b %I:%M %p}"])
+
+
+def enquiry_buttons(e):
+    rows = []
+    link = wa_link(e.phone)
+    if link:
+        rows.append([{'text': '💬 WhatsApp', 'url': link}])
+    if not e.handled:
+        rows.append([{'text': '✅ Done · കഴിഞ്ഞു', 'callback_data': f'enqdone:{e.id}'}])
+    return {'inline_keyboard': rows}
+
+
+def class_buttons(c):
+    if c.is_published:
+        return {'inline_keyboard': [[{'text': '⚪ Hide · മറയ്ക്കുക', 'callback_data': f'classoff:{c.id}'}]]}
+    return {'inline_keyboard': [[{'text': '🟢 Show · കാണിക്കുക', 'callback_data': f'classon:{c.id}'}]]}
+
+
+def class_text(c):
+    price = f"₹{c.price:g}" if c.price is not None else '-'
+    return (f"{'🟢' if c.is_published else '⚪'} {c.title}\n{c.summary}\n"
+            f"Price · ഫീസ്: {price}" + (f" · {c.duration}" if c.duration else ''))
+
+
+def step2_callback(cb):
+    chat = cb.get('message', {}).get('chat', {}).get('id')
+    if not is_owner(chat):
+        return 'Not allowed.'
+    key = str(chat)
+    kind, raw = cb.get('data', '').split(':', 1)
+    try:
+        obj_id = int(raw)
+    except ValueError:
+        return 'Unknown button.'
+    if kind in ('offcake', 'offcakeall', 'offcakedone'):
+        state = STATE.get(key) or {}
+        if state.get('step') != 'offer_cakes':
+            return 'Start a new offer first. · ആദ്യം പുതിയ ഓഫർ തുടങ്ങൂ.'
+        picks = state.setdefault('cakes', [])
+        if kind == 'offcake':
+            picks.remove(obj_id) if obj_id in picks else picks.append(obj_id)
+        elif kind == 'offcakeall':
+            picks.clear()
+        msg = cb.get('message') or {}
+        if kind == 'offcakedone' or kind == 'offcakeall':
+            state['step'] = 'offer_percent'
+            names = ', '.join(Cake.objects.filter(id__in=picks).values_list('name', flat=True)) or 'all cakes · എല്ലാ കേക്കും'
+            say(chat, f"Cakes · കേക്കുകൾ: {names}\n\n{ASK_PERCENT}", CANCEL_KB)
+            return 'OK'
+        if msg.get('message_id'):
+            tg.call('editMessageReplyMarkup', {'chat_id': chat, 'message_id': msg['message_id'],
+                                               'reply_markup': cake_picker(picks)})
+        return '✅' if obj_id in picks else '⬜'
+    if kind == 'offernew':
+        STATE[key] = {'step': 'offer_title'}
+        say(chat, 'Offer name? Example: Christmas sale\nഓഫറിന്റെ പേര്? ഉദാ: Christmas sale', CANCEL_KB)
+        return 'New offer'
+    if kind == 'couponnew':
+        STATE[key] = {'step': 'coupon_code'}
+        say(chat, 'Coupon code? Letters/numbers, example: XMAS10\nകൂപ്പൺ കോഡ്? ഉദാ: XMAS10', CANCEL_KB)
+        return 'New coupon'
+    if kind == 'classnew':
+        STATE[key] = {'step': 'class_title'}
+        say(chat, 'Class name? Example: Cupcake workshop\nക്ലാസിന്റെ പേര്?', CANCEL_KB)
+        return 'New class'
+    if kind == 'gallery':
+        STATE[key] = {'step': 'gallery'}
+        say(chat, 'Send photos or videos (under 20 MB). Tap Cancel when finished.\n'
+                  'ഫോട്ടോ/വീഡിയോ അയക്കൂ (20 MB-ൽ താഴെ). കഴിഞ്ഞാൽ Cancel അമർത്തൂ.', CANCEL_KB)
+        return 'Send photos'
+    if kind == 'offeroff':
+        n = SpecialOffer.objects.filter(id=obj_id).update(active=False)
+        offer_list(chat)
+        return 'Stopped ✅ · നിർത്തി' if n else 'Not found.'
+    if kind == 'couponoff':
+        n = Coupon.objects.filter(id=obj_id).update(active=False)
+        coupon_list(chat)
+        return 'Stopped ✅ · നിർത്തി' if n else 'Not found.'
+    if kind == 'enq':
+        items = list(ClassEnquiry.objects.filter(handled=False).select_related('baking_class').order_by('-created_at')[:10])
+        if not items:
+            say(chat, 'No new enquiries. · പുതിയ അന്വേഷണങ്ങൾ ഇല്ല.', MENU)
+        for e in items:
+            say(chat, enquiry_text(e), enquiry_buttons(e))
+        return 'Enquiries'
+    if kind == 'enqdone':
+        e = ClassEnquiry.objects.filter(id=obj_id).first()
+        if e is None:
+            return 'Not found.'
+        e.handled = True
+        e.save(update_fields=['handled'])
+        msg = cb.get('message') or {}
+        if msg.get('message_id'):
+            tg.call('editMessageText', {'chat_id': chat, 'message_id': msg['message_id'],
+                                        'text': enquiry_text(e) + '\n\n✅ Done · കഴിഞ്ഞു', 'reply_markup': enquiry_buttons(e)})
+        return 'Done ✅'
+    if kind == 'classlist':
+        classes = list(BakingClass.objects.order_by('-created_at')[:10])
+        if not classes:
+            say(chat, 'No classes yet. · ക്ലാസുകൾ ഇല്ല.', MENU)
+        for c in classes:
+            say(chat, class_text(c), class_buttons(c))
+        return 'Classes'
+    if kind in ('classon', 'classoff'):
+        c = BakingClass.objects.filter(id=obj_id).first()
+        if c is None:
+            return 'Not found.'
+        c.is_published = kind == 'classon'
+        c.save(update_fields=['is_published'])
+        msg = cb.get('message') or {}
+        if msg.get('message_id'):
+            tg.call('editMessageText', {'chat_id': chat, 'message_id': msg['message_id'],
+                                        'text': class_text(c), 'reply_markup': class_buttons(c)})
+        return 'Shown ✅' if c.is_published else 'Hidden ✅'
+    return 'Unknown button.'
+
+
+ASK_PERCENT = 'How much % off? Example: 10\nഎത്ര % കിഴിവ്? ഉദാ: 10'
+ASK_DAYS = 'For how many days? Example: 20\nഎത്ര ദിവസത്തേക്ക്? ഉദാ: 20'
+
+
+def step2_message(chat, key, state, msg, text):
+    step = state['step']
+    if step == 'offer_title':
+        if not text:
+            return say(chat, 'Type the offer name. · പേര് ടൈപ്പ് ചെയ്യൂ.', CANCEL_KB)
+        state.update(step='offer_cakes', title=text[:200], cakes=[])
+        return say(chat, PICK_TEXT, cake_picker([]))
+    if step == 'offer_cakes':
+        return say(chat, 'Tick cakes above, then tap ➡️ Next. · മുകളിൽ ടിക് ചെയ്ത് Next അമർത്തൂ.', CANCEL_KB)
+    if step in ('offer_percent', 'coupon_percent'):
+        pct = parse_int(text, 1, 90)
+        if pct is None:
+            return say(chat, 'Send a number from 1 to 90. · 1 മുതൽ 90 വരെ നമ്പർ അയക്കൂ.', CANCEL_KB)
+        state.update(step=step.split('_')[0] + '_days', percent=pct)
+        return say(chat, ASK_DAYS, CANCEL_KB)
+    if step == 'offer_days':
+        days = parse_int(text, 1, 366)
+        if days is None:
+            return say(chat, 'Send a number of days, like 20. · ദിവസങ്ങളുടെ എണ്ണം അയക്കൂ.', CANCEL_KB)
+        o = SpecialOffer.objects.create(title=state['title'], description=state['title'],
+                                        discount_percentage=state['percent'], active=True,
+                                        valid_from=timezone.now(), valid_until=ends_in(days))
+        o.cakes.set(Cake.objects.filter(id__in=state.get('cakes', [])))
+        STATE.pop(key, None)
+        say(chat, f"✅ Offer started · ഓഫർ തുടങ്ങി: {o.title}, {o.discount_percentage:g}% off on {offer_cakes_label(o)}, till "
+                  f"{timezone.localtime(o.valid_until):%d %b}. The discount is applied automatically at checkout.\n"
+                  f"ചെക്കൗട്ടിൽ തനിയെ കിഴിവ് കിട്ടും.", MENU)
+        return
+    if step == 'coupon_code':
+        code = re.sub(r'[^A-Za-z0-9]', '', text).upper()[:20]
+        if len(code) < 3:
+            return say(chat, 'At least 3 letters/numbers, like XMAS10. · കുറഞ്ഞത് 3 അക്ഷരം.', CANCEL_KB)
+        if Coupon.objects.filter(code=code).exists():
+            return say(chat, f'{code} already exists, choose another. · ഈ കോഡ് ഉണ്ട്, വേറെ നൽകൂ.', CANCEL_KB)
+        state.update(step='coupon_percent', code=code)
+        return say(chat, ASK_PERCENT, CANCEL_KB)
+    if step == 'coupon_days':
+        days = parse_int(text, 1, 366)
+        if days is None:
+            return say(chat, 'Send a number of days, like 20. · ദിവസങ്ങളുടെ എണ്ണം അയക്കൂ.', CANCEL_KB)
+        c = Coupon.objects.create(code=state['code'], discount_percentage=state['percent'], active=True,
+                                  valid_from=timezone.now(), valid_until=ends_in(days))
+        STATE.pop(key, None)
+        say(chat, f"✅ Coupon ready · കൂപ്പൺ തയ്യാർ: {c.code} = {c.discount_percentage:g}% off till "
+                  f"{timezone.localtime(c.valid_until):%d %b}. Share this code with customers.\n"
+                  f"ഈ കോഡ് ഉപഭോക്താക്കൾക്ക് അയക്കൂ.", MENU)
+        return
+    if step == 'class_title':
+        if not text:
+            return say(chat, 'Type the class name. · പേര് ടൈപ്പ് ചെയ്യൂ.', CANCEL_KB)
+        state.update(step='class_summary', title=text[:120])
+        return say(chat, 'One line about the class? Example: Learn 3 cupcakes, 10 AM – 1 PM\n'
+                         'ക്ലാസിനെ കുറിച്ച് ഒരു വരി?', CANCEL_KB)
+    if step == 'class_summary':
+        if not text:
+            return say(chat, 'Type one line. · ഒരു വരി ടൈപ്പ് ചെയ്യൂ.', CANCEL_KB)
+        state.update(step='class_price', summary=text[:250])
+        return say(chat, 'Fee in ₹? Example: 1500 (or "skip")\nഫീസ് എത്ര? (ഇല്ലെങ്കിൽ "skip")', CANCEL_KB)
+    if step == 'class_price':
+        price = None if text.lower() == SKIP else parse_money(text)
+        if price is None and text.lower() != SKIP:
+            return say(chat, 'Send a number like 1500, or "skip".', CANCEL_KB)
+        state.update(step='class_photo', price=price)
+        return say(chat, 'Send a photo for the class 📷 (or "skip").\nക്ലാസിന്റെ ഫോട്ടോ അയക്കൂ (ഇല്ലെങ്കിൽ "skip").', CANCEL_KB)
+    if step == 'class_photo':
+        photo = None
+        if msg.get('photo'):
+            try:
+                photo = download_photo(msg['photo'])
+            except Exception:
+                photo = None
+            if photo is None:
+                return say(chat, 'Could not get the photo, try again. · ഫോട്ടോ കിട്ടിയില്ല.', CANCEL_KB)
+        elif text.lower() != SKIP:
+            return say(chat, 'Send a photo, or "skip".', CANCEL_KB)
+        c = BakingClass.objects.create(title=state['title'], summary=state['summary'], price=state['price'],
+                                       is_published=True)
+        if photo:
+            c.image.save(f'class-{c.id}.jpg', ContentFile(photo), save=True)
+        STATE.pop(key, None)
+        say(chat, f"✅ Class posted on the website · ക്ലാസ് വെബ്സൈറ്റിൽ ചേർത്തു: {c.title}", MENU)
+        return
+    if step == 'gallery':
+        item = (msg.get('photo') or [None])[-1] or msg.get('video')
+        if not item:
+            return say(chat, 'Send a photo or video, or tap Cancel. · ഫോട്ടോ/വീഡിയോ അയക്കൂ.', CANCEL_KB)
+        is_video = 'video' in msg
+        try:
+            data = download_file(item['file_id'])
+        except Exception:
+            data = None
+        if not data:
+            return say(chat, 'Could not get it. Videos must be under 20 MB. · കിട്ടിയില്ല, 20 MB-ൽ താഴെ ആയിരിക്കണം.', CANCEL_KB)
+        m = ClassMedia.objects.create(caption=(msg.get('caption') or '')[:150], is_published=True)
+        m.file.save(f"tg-{m.id}.{'mp4' if is_video else 'jpg'}", ContentFile(data), save=True)
+        return say(chat, '✅ Added to the class gallery · ഗാലറിയിൽ ചേർത്തു. Send more or tap Cancel.', CANCEL_KB)
