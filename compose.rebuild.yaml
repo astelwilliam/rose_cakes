@@ -61,6 +61,8 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    volumes:
+      - rebuild_media:/app/media
     restart: unless-stopped
     init: true
 volumes:

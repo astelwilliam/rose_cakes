@@ -4,6 +4,7 @@ import time
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from rose_cakes import telegram_admin as tga
 from rose_cakes import telegram_alerts as tg
 
 SUMMARY_HOUR = 8  # local time (Asia/Kolkata)
@@ -45,6 +46,10 @@ class Command(BaseCommand):
     def _handle(self, update):
         if 'callback_query' in update:
             cb = update['callback_query']
+            reply = tga.handle_callback(cb)
+            if reply is not None:
+                tg.call('answerCallbackQuery', {'callback_query_id': cb['id'], 'text': reply})
+                return
             reply = tg.handle_callback(cb)
             tg.call('answerCallbackQuery', {'callback_query_id': cb['id'], 'text': reply})
             order = cb.get('_order')
@@ -54,11 +59,14 @@ class Command(BaseCommand):
                                             'text': f"{tg.order_text(order)}\n\n{reply}",
                                             'reply_markup': tg.buttons_for(order)})
             return
-        text = update.get('message', {}).get('text', '')
-        chat_id = update.get('message', {}).get('chat', {}).get('id')
-        if text.startswith('/start'):
+        message = update.get('message') or {}
+        text = message.get('text', '')
+        chat_id = message.get('chat', {}).get('id')
+        if text.startswith('/today') and str(chat_id) == tg._chat_id():
+            tg.call('sendMessage', {'chat_id': chat_id, 'text': tg.daily_summary_text()})
+        elif tga.handle_message(message):
+            return
+        elif text.startswith('/start'):
             tg.call('sendMessage', {'chat_id': chat_id,
                                     'text': f'Rose Cakes bot ready. Your chat ID is {chat_id}. '
                                             'Put it in TELEGRAM_CHAT_ID to receive order alerts.'})
-        elif text.startswith('/today') and str(chat_id) == tg._chat_id():
-            tg.call('sendMessage', {'chat_id': chat_id, 'text': tg.daily_summary_text()})
