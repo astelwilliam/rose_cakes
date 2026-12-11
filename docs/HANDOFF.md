@@ -10,10 +10,11 @@ The user requested testing of the existing cake shop, a standard approach, and r
 
 - Workspace: `C:\coding\rose_cakes-master`
 - Django application: `rose_cakes-master/`
-- Current local Compose configuration: `compose.yaml`
-- Current local URL: `http://localhost:8000`
-- Database: Compose `database` volume, mounted at `/data/db.sqlite3`
-- Uploaded media: `rose_cakes-master/media`, mounted at `/app/media`
+- Rebuild Compose configuration: `compose.rebuild.yaml` with `.env.rebuild` (PostgreSQL, http://localhost:8001)
+- Legacy Compose configuration: `compose.yaml` (stopped; SQLite)
+- Legacy URL: `http://localhost:8000`
+- Legacy database: Compose `database` volume, mounted at `/data/db.sqlite3`
+- Legacy uploaded media: `rose_cakes-master/media`, mounted at `/app/media`
 
 Recheck running services and data before making changes. The URL and paths describe the recorded setup, not a guarantee the server is currently running.
 
@@ -42,7 +43,7 @@ The agent shell could not locate Docker or a usable Python installation, althoug
 
 ## First implementation slice
 
-Next: Phase 3 / P3-01 pickup scheduling, followed by atomic/idempotent checkout and fulfillment. Phase 2 passed 44 regression tests, 27 browser assertions and a no-JavaScript cart flow; see PHASE2-VERIFY.md. Migrations 0010–0012 are applied only to the rebuild. Customer pages/cart/checkout now use variants, with explicit changed-price/option review and order snapshots. Real photos/content remain pending. Legacy SQLite/media remain separate and the legacy container is stopped. Rebuild containers are healthy/running on port 8001. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed. Changes are uncommitted on baseline f37e661; preserve them. Browser scripts are in scripts/phase2-*-check.js and screenshots in ignored output/playwright/.
+Next: Phase 3 / P3-01 pickup scheduling, followed by atomic/idempotent checkout and fulfillment. Phase 2 passed 44 regression tests, 27 browser assertions and a no-JavaScript cart flow; see PHASE2-VERIFY.md. Migrations 0010–0012 are applied only to the rebuild. Customer pages/cart/checkout now use variants, with explicit changed-price/option review and order snapshots. Real photos/content remain pending. Legacy SQLite/media remain separate and the legacy container is stopped. Rebuild containers are healthy/running on port 8001. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed. Phase 2 is committed as 10d4652 on local main (not pushed). Git needs `-c safe.directory=C:/coding/rose_cakes-master` because .git is owned by another Windows user. Browser scripts are in scripts/phase2-*-check.js and screenshots in ignored output/playwright/.
 
 Use [operations](OPERATIONS.md) for preservation requirements. If access prevents backup or isolation, report the exact blocker and leave dependent migration work pending.
 

@@ -20,6 +20,10 @@ Last updated: 2026-12-12.
 
 Mark implementation, automated tests, browser review, owner acceptance and deployment separately. Record exact commands/artifacts when checks are run. Do not turn an unchecked requirement into a completed item solely because source code exists.
 
+## Repository state
+
+All work through Phase 2 is committed on local main (latest 10d4652); nothing pushed. Older session notes below that say "uncommitted" describe their time.
+
 ## Next implementation task
 
 Phase 3 / P3-01: configurable opening rules, lead time, holidays and pickup slots. Phase 2 is ready for owner review at localhost:8001; owner product content/photos remain pending.

@@ -1,5 +1,7 @@
 # Run Rose Cakes locally with Docker
 
+> This describes the **legacy** SQLite prototype on port 8000 (currently stopped). The active rebuild runs on PostgreSQL at http://localhost:8001 — see README.md.
+
 Start Docker Desktop with Linux containers, then run in PowerShell:
 
 ```powershell
