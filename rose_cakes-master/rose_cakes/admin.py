@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Cake, Order, OrderItem, Category, Coupon, SpecialOffer, SiteSettings
+from .models import Cake, CakeVariant, Order, OrderItem, Category, Coupon, SpecialOffer, SiteSettings
 from .notifications import notify_user_order_status
 
 @admin.register(Category)
@@ -7,11 +7,25 @@ class CategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'description', 'created_at')
     search_fields = ('name', 'description')
 
+class CakeVariantInline(admin.TabularInline):
+    model = CakeVariant
+    extra = 0
+
+
 @admin.register(Cake)
 class CakeAdmin(admin.ModelAdmin):
-    list_display = ('name', 'price', 'featured', 'category', 'created_at')
-    list_filter = ('featured', 'category', 'created_at')
+    list_display = ('name', 'price', 'active', 'featured', 'category', 'created_at')
+    list_filter = ('active', 'featured', 'category', 'created_at')
     search_fields = ('name', 'description')
+    inlines = [CakeVariantInline]
+
+
+@admin.register(CakeVariant)
+class CakeVariantAdmin(admin.ModelAdmin):
+    list_display = ('sku', 'cake', 'weight', 'flavour', 'egg_option', 'price', 'available')
+    list_filter = ('available', 'egg_option', 'cake__category')
+    search_fields = ('sku', 'cake__name', 'flavour')
+    list_select_related = ('cake',)
 
 @admin.register(SpecialOffer)
 class SpecialOfferAdmin(admin.ModelAdmin):

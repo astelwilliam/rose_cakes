@@ -1,6 +1,6 @@
 # Rebuild progress
 
-Last updated: 2026-12-11.
+Last updated: 2026-12-12.
 
 | Stage | Status | Evidence/remaining work |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Last updated: 2026-12-11.
 | Handoff and hands-on checklist | Created | HANDOFF.md captures continuation context; TASK-CHECKLIST.md tracks pending implementation tasks |
 | Phase 0 preservation/isolation | Verified with limits | Consistent SQLite/media backup, isolated integrity/count checks, separate healthy PostgreSQL rebuild on port 8001; no users/orders available for recovery flow tests |
 | Phase 1 foundation | Verified | 13 PostgreSQL regression tests; private orders, staff authorization, POST/CSRF, routes, validated settings and environment configuration |
-| Phase 2 catalogue/storefront | Pending | Real products unavailable during baseline checks |
+| Phase 2 catalogue/storefront | Verified for local review | P2-01 through P2-06 implemented; 44 regression tests and 27 browser assertions pass with labelled samples; owner content/acceptance pending |
 | Phase 3 checkout | Pending | Concurrency, ownership and full order journey require implementation/tests |
 | Phase 4 accounts/email | Pending | No real email integration verified |
 | Phase 5 optional integrations | Pending selection | No payment, WhatsApp or delivery integration verified |
@@ -22,7 +22,30 @@ Mark implementation, automated tests, browser review, owner acceptance and deplo
 
 ## Next implementation task
 
-Phase 2 / M4: catalogue, variants, cart and storefront UI using the working cream/rose/blush/cocoa palette. Preserve the legacy runtime and keep tests isolated.
+Phase 3 / P3-01: configurable opening rules, lead time, holidays and pickup slots. Phase 2 is ready for owner review at localhost:8001; owner product content/photos remain pending.
+
+## P2-03 through P2-06 storefront/cart, 2026-12-12
+
+- Completed the cream/rose storefront, labelled repeatable samples, variant-aware session cart, explicit stale-price/option review and checkout option/message handoff. Details and exact commands: [PHASE2-VERIFY.md](PHASE2-VERIFY.md).
+- Final PostgreSQL suite: all 44 tests passed. Playwright: 27 layout/interaction assertions passed across 320/390/1440px, plus a successful JavaScript-disabled selection/cart/checkout navigation flow. Selected desktop/mobile screenshots were visually inspected by the agent; owner acceptance remains pending.
+- Backup: backups/phase2-storefront-20261212-013733. Restored-copy migration rehearsal succeeded with zero cakes/orders and one user preserved. Applied additive 0012 only to rebuild PostgreSQL. Seeded three clearly labelled demo cakes/six variants; repeat invocation created no duplicates. Zero working-store orders placed.
+- Final rebuild image passed build/health, Django checks, migration consistency and regression checks. Rebuild remains on port 8001; legacy remains stopped/unchanged. No commit, push, external notification or production deployment.
+- Changed: models/migration, storefront.py, cart_service.py, context/route/checkout integration, sample management command, customer templates, local CSS/icon, regression/browser scripts, ignore rules and handoff documentation. Prior uncommitted schema/admin work preserved.
+- Next: Phase 3 scheduling and checkout integrity. Real photos/content, live services, authenticated staff browser review, production security and owner acceptance remain outstanding.
+
+## P2-01/02 catalogue foundation, 2026-12-12
+
+- Applied workspace SKILLl.md; completed the schema/staff-editing slice. Phase 2 as a whole remains incomplete.
+- Added CakeVariant with unique SKU and option combination, positive weight, nonnegative decimal price, explicit egg option and availability. Unknown legacy flavour/egg information remains unspecified. Added optional product ingredients, allergens, portions, lead time and active flag. Blank allergen content makes no dietary claim.
+- Django admin now provides inline and standalone variant editing, product content editing and validation. Staff need the corresponding Django model permissions; customer access and permission denial are tested.
+- Additive migrations 0010/0011 preserve legacy cake price/weight/image and order amounts. Backfill creates one LEGACY-{id} variant per existing cake, is repeatable, and rejects invalid legacy money/weight instead of silently changing it.
+- Files: rose_cakes/models.py, admin.py, migrations/0010_catalogue_variants.py, migrations/0011_backfill_cake_variants.py and test_catalogue.py under rose_cakes-master/.
+- Environment: Windows/PowerShell, Docker PostgreSQL 17, baseline revision f37e661; changes remain uncommitted. Both legacy and rebuild containers were initially stopped. Started only the rebuild; legacy remains stopped and its database/media were not changed.
+- Backup before applying migrations: backups/rebuild-catalogue-20261212-011509/database.dump and media.tar, with SHA256 manifest.json. Restored the PostgreSQL dump to a temporary database, migrated the copy and verified counts: one user, zero cakes/variants/orders/items. Removed only that temporary database after the check. Media was archived; this session did not perform a media restore or human image review.
+- Nonempty migration coverage uses synthetic legacy product/order records in a disposable test database; it verifies exact money, weight, image reference and order preservation, repeated backfill and rejection of negative legacy prices. The actual empty catalogue cannot establish real catalogue coverage.
+- `docker compose --env-file .env.rebuild -f compose.rebuild.yaml exec -T web python manage.py test rose_cakes.test_catalogue rose_cakes.test_foundation --noinput --verbosity 1`: all 23 tests passed (10 catalogue + 13 foundation).
+- `makemigrations --check --dry-run`: no changes. Rebuild via `up --build -d --wait` succeeded and applied 0010/0011 only to the isolated PostgreSQL database. `check`, `migrate --check`, container health checks, HTTP localhost:8001 (200) and Git whitespace check passed.
+- Storefront and checkout still use legacy cake fields; variant selection/availability and new content are not yet wired to customer pages. P2-03/04/05/06 remain pending. Browser/mobile/keyboard review, owner acceptance, production security and live email remain unverified. No production deployment, push or external notifications.
 
 ## M3 foundation verification, 2026-12-11
 

@@ -8,7 +8,8 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
-from .models import Cake, Order, SiteSettings
+from .models import Cake, CakeVariant, Order, SiteSettings
+from .cart_service import quote
 
 
 class FoundationTests(TestCase):
@@ -18,6 +19,7 @@ class FoundationTests(TestCase):
         cls.other = User.objects.create_user('other')
         cls.staff = User.objects.create_user('staff', is_staff=True)
         cls.cake = Cake.objects.create(name='Test cake', description='Synthetic', price='100.00')
+        cls.variant = CakeVariant.objects.create(cake=cls.cake, sku='FOUNDATION', weight='1.00', price='100.00')
         cls.order = Order.objects.create(customer_name='Test', customer_email='test@example.com', user=cls.owner, total_amount='100.00')
 
     def test_policy_pages(self):
@@ -51,7 +53,7 @@ class FoundationTests(TestCase):
 
     @patch('rose_cakes.views.notify_admin_new_order')
     def test_guest_access(self, notify):
-        self.client.post(reverse('add_to_cart', args=[self.cake.pk]))
+        self.client.post(reverse('add_to_cart', args=[self.cake.pk]), self.cart_data())
         response = self.client.post(reverse('checkout'), {'name': 'Guest', 'email': 'guest@example.com', 'whatsapp_number': '', 'pickup_date': (timezone.localdate() + timedelta(days=3)).isoformat()})
         self.assertEqual(response.status_code, 302)
         self.assertIn('/order-confirmation/', response.url)
@@ -67,10 +69,11 @@ class FoundationTests(TestCase):
                 self.assertEqual(Client(enforce_csrf_checks=True).post(url).status_code, 403)
 
     def test_post_cart_logout(self):
-        self.client.post(reverse('add_to_cart', args=[self.cake.pk]))
-        self.assertEqual(self.client.session['cart'][str(self.cake.pk)], 1)
-        self.client.post(reverse('remove_from_cart', args=[self.cake.pk]))
-        self.assertEqual(self.client.session['cart'], {})
+        self.client.post(reverse('add_to_cart', args=[self.cake.pk]), self.cart_data())
+        key = next(iter(self.client.session['cart_v2']))
+        self.assertEqual(self.client.session['cart_v2'][key]['quantity'], 1)
+        self.client.post(reverse('remove_cart_item', args=[key]))
+        self.assertEqual(self.client.session['cart_v2'], {})
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(reverse('homepage')), 'action="/logout/"')
         self.client.post(reverse('logout'))
@@ -79,9 +82,12 @@ class FoundationTests(TestCase):
     def test_csrf_form_submission(self):
         client = Client(enforce_csrf_checks=True)
         client.get(reverse('cake_detail', args=[self.cake.pk]))
-        response = client.post(reverse('add_to_cart', args=[self.cake.pk]), {'csrfmiddlewaretoken': client.cookies['csrftoken'].value})
+        response = client.post(reverse('add_to_cart', args=[self.cake.pk]), {**self.cart_data(), 'csrfmiddlewaretoken': client.cookies['csrftoken'].value})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(client.session['cart'][str(self.cake.pk)], 1)
+        self.assertEqual(next(iter(client.session['cart_v2'].values()))['quantity'], 1)
+
+    def cart_data(self):
+        return {'variant': self.variant.pk, f'quote_{self.variant.pk}': quote(self.variant), 'quantity': 1, 'message': ''}
 
     def test_production_configuration_requires_secret(self):
         path = Path(__file__).resolve().parent.parent / 'cake_store' / 'settings.py'

@@ -1,6 +1,6 @@
 # Developer and agent handoff
 
-Last updated: 2026-12-11. This is the entry point for anyone continuing the rebuild.
+Last updated: 2026-12-12. This is the entry point for anyone continuing the rebuild.
 
 ## Objective and authorized scope
 
@@ -30,11 +30,11 @@ Docker configuration, pinned baseline dependencies and local storage settings we
 
 Baseline testing recorded 19 route requests and five successful local asset requests. Normal public pages rendered; policy pages and malformed category filters failed, and protected routes redirected to a missing login URL. Source review identified additional authorization and checkout-integrity defects. See the audit for the distinction between reproduced failures and source findings.
 
-Fourteen initial planning Markdown files were created with no broken local links. This handoff and task checklist extend that set. No rebuild code, schema conversion, production deployment or live provider connection has been completed.
+Fourteen initial planning Markdown files were created with no broken local links. Phases 0, 1 and 2 are now implemented and verified with the limits in PROGRESS.md and PHASE2-VERIFY.md. Production deployment and live provider connections remain pending.
 
 ## Not verified
 
-Browser/mobile appearance, authenticated user and staff flows, complete order placement, real email delivery, payment, WhatsApp and backup restoration. The catalogue had no product links during the baseline check. Recheck rather than assuming it is still empty.
+Owner visual/content acceptance, authenticated staff browser flows, complete production ordering, real email delivery, payment and WhatsApp remain unverified. Phase 2 browser checks and PostgreSQL restore/migration rehearsal are recorded in PHASE2-VERIFY.md. Current rebuild contains three labelled demo products/six variants; recheck before making data changes.
 
 ## Environment limitations previously encountered
 
@@ -42,7 +42,7 @@ The agent shell could not locate Docker or a usable Python installation, althoug
 
 ## First implementation slice
 
-Next: Phase 2 / M4 catalogue, variants, cart and UI, using the isolated rebuild on port 8001. Phase 0 and M3 verification evidence is in PROGRESS.md. User requested budget-conscious work with approximately 25 percent of the five-hour allowance remaining; avoid broad optional work. Working palette is recorded in UX-SPEC.md. Legacy port 8000 and its SQLite/media storage remain separate. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed.
+Next: Phase 3 / P3-01 pickup scheduling, followed by atomic/idempotent checkout and fulfillment. Phase 2 passed 44 regression tests, 27 browser assertions and a no-JavaScript cart flow; see PHASE2-VERIFY.md. Migrations 0010–0012 are applied only to the rebuild. Customer pages/cart/checkout now use variants, with explicit changed-price/option review and order snapshots. Real photos/content remain pending. Legacy SQLite/media remain separate and the legacy container is stopped. Rebuild containers are healthy/running on port 8001. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed. Changes are uncommitted on baseline f37e661; preserve them. Browser scripts are in scripts/phase2-*-check.js and screenshots in ignored output/playwright/.
 
 Use [operations](OPERATIONS.md) for preservation requirements. If access prevents backup or isolation, report the exact blocker and leave dependent migration work pending.
 

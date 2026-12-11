@@ -17,6 +17,7 @@ from .notifications import notify_admin_new_order, notify_user_order_status
 from django.urls import reverse
 from django.template.loader import render_to_string
 from difflib import SequenceMatcher
+from .cart_service import CART_KEY, read_cart, discount_summary, visible_products
 # import razorpay # Removed Razorpay
 # import stripe    # Uncomment when installing stripe
 
@@ -136,41 +137,21 @@ def cart(request):
     })
 
 def checkout(request):
-    cart = request.session.get('cart', {})
-    cart_items = []
-    total = 0
-
-    for cake_id, quantity in cart.items():
-        cake = get_object_or_404(Cake, id=cake_id)
-        subtotal = cake.price * quantity
-        total += subtotal
-        cart_items.append({
-            'cake': cake,
-            'quantity': quantity,
-            'subtotal': subtotal
-        })
-
-    final_total = total
-
-    # Check for special offers
-    special_offer_discount = 0
-    applied_offer = None
-    if total > 0:  # Apply offers if cart has items
-        active_offers = SpecialOffer.objects.filter(active=True, valid_from__lte=timezone.now(), valid_until__gte=timezone.now())
-        for offer in active_offers:
-            if total >= offer.minimum_order_value:
-                discount = offer.get_discount_amount(total)
-                if discount > special_offer_discount:
-                    special_offer_discount = discount
-                    applied_offer = offer
-
-    final_total = total - special_offer_discount
+    cart_state = read_cart(request)
+    if cart_state['blocked']:
+        messages.error(request, 'Review your cart before continuing. Remove unavailable items and accept any changed prices or options.')
+        return redirect('cart')
+    cart_items = cart_state['cart_items']
+    total = cart_state['total']
+    summary = discount_summary(total, request.session.get('coupon_code', ''))
+    if summary['coupon_error']:
+        messages.error(request, summary['coupon_error'] + ' Remove or replace it in your cart.')
+        return redirect('cart')
+    final_total = summary['final_total']
+    applied_offer = summary['applied_offer']
+    coupon = summary['coupon']
 
     if request.method == 'POST':
-        if not cart:
-            messages.error(request, 'Your cart is empty!')
-            return redirect('cart')
-
         customer_name = request.POST.get('name')
         customer_email = request.POST.get('email')
         whatsapp_number = request.POST.get('whatsapp_number')
@@ -182,27 +163,9 @@ def checkout(request):
             messages.error(request, 'Invalid pickup date format.')
             return redirect('checkout')
 
-        # Apply coupon if provided
-        coupon_code = request.POST.get('coupon_code')
-        discount = 0
-        coupon = None
-        if coupon_code:
-            try:
-                coupon = Coupon.objects.get(
-                    code=coupon_code.upper(),
-                    active=True,
-                    valid_from__lte=timezone.now(),
-                    valid_until__gte=timezone.now(),
-                    used_count__lt=models.F('usage_limit')
-                )
-                discount = total * (coupon.discount_percentage / 100)
-                coupon.used_count += 1
-                coupon.save()
-            except Coupon.DoesNotExist:
-                messages.error(request, 'Invalid or expired coupon code!')
-                return redirect('checkout')
-
-        final_total = total - discount - special_offer_discount
+        if coupon:
+            coupon.used_count += 1
+            coupon.save(update_fields=['used_count'])
 
         order = Order.objects.create(
             customer_name=customer_name,
@@ -213,19 +176,20 @@ def checkout(request):
             user=request.user if request.user.is_authenticated else None,
             coupon=coupon,
             special_offer=applied_offer,
-            discount_amount=discount + special_offer_discount,
+            discount_amount=summary['discount_amount'],
             status='pending' # Await admin acceptance
         )
 
-        for cake_id, quantity in cart.items():
-            cake = get_object_or_404(Cake, id=cake_id)
-            price = cake.price
-
+        for item in cart_items:
             OrderItem.objects.create(
                 order=order,
-                cake=cake,
-                quantity=quantity,
-                price=price
+                cake=item['cake'],
+                variant=item['variant'],
+                quantity=item['quantity'],
+                price=item['price'],
+                product_name=item['name'],
+                variant_description=item['options'],
+                cake_message=item['message'],
             )
 
         # Notify admin of new order
@@ -240,6 +204,8 @@ def checkout(request):
 
         # Clear cart
         request.session['cart'] = {}
+        request.session[CART_KEY] = {}
+        request.session.pop('coupon_code', None)
 
         return redirect('order_confirmation', order_id=order.id)
 
@@ -247,8 +213,7 @@ def checkout(request):
         'cart_items': cart_items,
         'total': total,
         'final_total': final_total,
-        'special_offer_discount': special_offer_discount,
-        'applied_offer': applied_offer
+        **summary,
     })
 
 def order_confirmation(request, order_id):
@@ -331,7 +296,7 @@ def search_suggestions(request):
     category_id = request.GET.get('category') or ''
     suggestions = []
     if q:
-        base_qs = Cake.objects.all()
+        base_qs = visible_products(Cake.objects.all())
         if category_id:
             base_qs = base_qs.filter(category_id=category_id)
         exact_first = list(base_qs.filter(name__istartswith=q)[:5])
@@ -368,7 +333,7 @@ def search_suggestions(request):
 def search_results(request):
     q = request.GET.get('q', '').strip()
     category_id = request.GET.get('category') or ''
-    cakes = Cake.objects.all()
+    cakes = visible_products(Cake.objects.all()).annotate(from_price=models.Min('variants__price', filter=Q(variants__available=True)))
     if category_id:
         cakes = cakes.filter(category_id=category_id)
     if q:

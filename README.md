@@ -23,7 +23,7 @@ Open http://localhost:8000. Source lives in `rose_cakes-master/`; Compose lives 
 
 ## Status
 
-Phase 0 and M3 foundation fixes completed on 2026-12-11. The legacy shop remains on port 8000; the separate PostgreSQL rebuild runs on port 8001. Thirteen regression tests pass. Storefront redesign and checkout integrity work remain pending. See docs/PROGRESS.md for verification limits.
+Phases 0, 1 and 2 are complete for local development review. The separate PostgreSQL rebuild runs on port 8001; the preserved legacy environment uses port 8000 when started. The cream-and-rose storefront includes product variants, search and a session cart with explicit price-change review. All 44 regression tests and 27 browser assertions passed, plus a JavaScript-disabled cart flow. Real product content/photos and Phase 3 pickup scheduling/checkout integrity remain pending. See [Phase 2 verification](docs/PHASE2-VERIFY.md) for evidence and limits.
 
 For a fresh isolated setup, copy `.env.example` to `.env.rebuild`, replace its password placeholder, then run:
 

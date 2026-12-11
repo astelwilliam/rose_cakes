@@ -1,6 +1,7 @@
 """Isolated local rebuild settings; not production configuration."""
 from .settings import *  # noqa: F403
 import os
+ISOLATED_REBUILD = True
 
 DATABASES = {
     'default': {

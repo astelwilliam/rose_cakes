@@ -30,6 +30,19 @@ Store backups outside disposable container layers, protect access, record timest
 
 ## Production checklist
 
+### Local catalogue preview and tests
+
+The isolated rebuild on port 8001 supports labelled samples:
+
+```powershell
+docker compose --env-file .env.rebuild -f compose.rebuild.yaml exec -T web python manage.py seed_demo_catalogue
+docker compose --env-file .env.rebuild -f compose.rebuild.yaml exec -T web python manage.py test rose_cakes.test_storefront rose_cakes.test_catalogue rose_cakes.test_foundation --noinput
+```
+
+The seed command requires DEBUG and ISOLATED_REBUILD and is repeatable without overwriting existing products. Never use it to populate a real store. Sample cakes are excluded from the customer catalogue outside isolated DEBUG mode. Manage real products/variants through Django admin with the appropriate model permissions. See [Phase 2 verification](PHASE2-VERIFY.md) for browser commands and remaining limits.
+
+### Production requirements
+
 - Supported/pinned runtime and dependencies; production WSGI server and static delivery.
 - DEBUG=false, fresh environment secret, explicit hosts, secure cookies and HTTPS.
 - Database migrations rehearsed; dependency health checks and restart behavior validated.

@@ -1,6 +1,6 @@
 # Hands-on rebuild checklist
 
-Status: Phase 0 infrastructure is verified with the recovery limitations in [PROGRESS](PROGRESS.md); Phase 1 is verified; later application phases remain pending. This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
+Status: Phase 0 infrastructure is verified with the recovery limitations in [PROGRESS](PROGRESS.md); Phases 1 and 2 are verified for local development. Phase 2 owner content and acceptance remain pending; see [verification](PHASE2-VERIFY.md). This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
 
 ## P0: preserve and isolate
 
@@ -27,12 +27,12 @@ Exit evidence: prior reproduced route failures resolved; permission and mutation
 
 ## P2: catalogue and storefront
 
-- [ ] P2-01 Add variants and rehearse additive backfills using copied data.
-- [ ] P2-02 Implement product/variant validation and staff editing.
-- [ ] P2-03 Add clearly labelled, repeatable development fixtures.
-- [ ] P2-04 Build shared layout, menu/search and product pages from UX-SPEC.
-- [ ] P2-05 Implement variant-aware cart, quantity limits and stale-product/price feedback.
-- [ ] P2-06 Check desktop/mobile layout, keyboard behavior and catalogue/cart tests.
+- [x] P2-01 Add variants and rehearse additive backfills using copied data. Restored real database is empty of products; nonempty backfill coverage uses synthetic legacy records.
+- [x] P2-02 Implement product/variant validation and staff editing. Django admin inline/standalone editing and model permissions tested; customer integration remains P2-04/05.
+- [x] P2-03 Add clearly labelled, repeatable development fixtures. Isolated DEBUG rebuild only; production-hidden.
+- [x] P2-04 Build shared layout, menu/search and product pages from UX-SPEC. Real photos/content pending; labelled placeholders used.
+- [x] P2-05 Implement variant-aware cart, quantity limits and stale-product/price feedback. Signed review quotes, unavailable-item blocking and removal tested.
+- [x] P2-06 Check desktop/mobile layout, keyboard behavior and catalogue/cart tests. 44 regressions, 27 browser assertions and no-JS flow passed; owner review pending.
 
 Exit evidence: CAT and CART requirements pass; screenshots and test results recorded separately.
 

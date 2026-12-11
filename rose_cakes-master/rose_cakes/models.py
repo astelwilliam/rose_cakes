@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.core.validators import MinValueValidator
+from decimal import Decimal
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
@@ -13,15 +15,54 @@ class Category(models.Model):
 class Cake(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField()
-    price = models.DecimalField(max_digits=10, decimal_places=2)
+    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
     image = models.ImageField(upload_to='cakes/', blank=True, null=True)
     featured = models.BooleanField(default=False)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
-    weight = models.DecimalField(max_digits=5, decimal_places=2, default=1.0, help_text="Weight in kg")
+    weight = models.DecimalField(max_digits=5, decimal_places=2, default=1.0, help_text="Weight in kg", validators=[MinValueValidator(Decimal('0.01'))])
+    active = models.BooleanField(default=True)
+    is_demo = models.BooleanField(default=False, editable=False)
+    ingredients = models.TextField(blank=True)
+    allergens = models.TextField(blank=True, help_text="Blank means not supplied, not allergen-free.")
+    portions = models.CharField(max_length=100, blank=True)
+    lead_time_hours = models.PositiveIntegerField(null=True, blank=True, help_text="Leave blank until confirmed by the store.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+class CakeVariant(models.Model):
+    class EggOption(models.TextChoices):
+        UNSPECIFIED = 'unspecified', 'Not specified'
+        WITH_EGG = 'with_egg', 'Contains egg'
+        EGGLESS = 'eggless', 'Eggless'
+
+    cake = models.ForeignKey(Cake, related_name='variants', on_delete=models.CASCADE)
+    sku = models.CharField(max_length=80, unique=True)
+    weight = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    flavour = models.CharField(max_length=100, blank=True)
+    egg_option = models.CharField(max_length=12, choices=EggOption.choices, default=EggOption.UNSPECIFIED)
+    price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
+    available = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ('weight', 'flavour', 'egg_option', 'pk')
+        constraints = [
+            models.CheckConstraint(condition=models.Q(price__gte=0), name='variant_price_nonnegative'),
+            models.CheckConstraint(condition=models.Q(weight__gt=0), name='variant_weight_positive'),
+            models.CheckConstraint(condition=models.Q(egg_option__in=['unspecified', 'with_egg', 'eggless']), name='variant_egg_option_valid'),
+            models.UniqueConstraint(fields=['cake', 'weight', 'flavour', 'egg_option'], name='variant_options_unique'),
+        ]
+
+    def clean(self):
+        super().clean()
+        self.flavour = self.flavour.strip()
+        self.sku = self.sku.strip()
+
+    def __str__(self):
+        flavour = self.flavour or 'Flavour not specified'
+        return f'{self.cake.name} / {self.weight} kg / {flavour} / {self.get_egg_option_display()}'
+
 
 class SpecialOffer(models.Model):
     title = models.CharField(max_length=200)
@@ -99,6 +140,10 @@ class OrderItem(models.Model):
     cake = models.ForeignKey(Cake, on_delete=models.CASCADE)
     quantity = models.PositiveIntegerField()
     price = models.DecimalField(max_digits=10, decimal_places=2)
+    variant = models.ForeignKey(CakeVariant, null=True, blank=True, on_delete=models.SET_NULL)
+    product_name = models.CharField(max_length=200, blank=True)
+    variant_description = models.CharField(max_length=250, blank=True)
+    cake_message = models.CharField(max_length=100, blank=True)
 
     def __str__(self):
         return f"{self.quantity} x {self.cake.name}"

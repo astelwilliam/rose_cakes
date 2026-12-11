@@ -10,5 +10,7 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 *.log
+.playwright-cli/
+output/playwright/
 # Historical notes contain a credential; preserve locally, never commit.
 rose_cakes-master/TODO.md
