@@ -1,0 +1,200 @@
+{% extends 'rose_cakes/base.html' %}
+
+{% block title %}Checkout - Rose Cakes{% endblock %}
+
+{% block content %}
+<section class="feature-section py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <h1 class="mb-4 text-center" style="color: #4a5568;">Checkout</h1>
+
+                <!-- Checkout Form Section -->
+                <div class="row g-4">
+                    <div class="col-lg-8" data-aos="fade-right">
+                        <div class="card shadow checkout-summary cake-card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="card-title mb-0">Order Summary</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-hover">
+                                        <thead>
+                                            <tr>
+                                                <th>Cake</th>
+                                                <th>Quantity</th>
+                                                <th>Price</th>
+                                                <th>Subtotal</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for item in cart_items %}
+                                            <tr>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        {% if item.cake.image %}
+                                                            <img src="{{ item.cake.image.url }}" class="rounded me-3" style="width: 50px; height: 50px; object-fit: cover;" alt="{{ item.cake.name }}">
+                                                        {% endif %}
+                                                        <div>
+                                                            <strong>{{ item.cake.name }}</strong>
+                                                            <br>
+                                                            <small class="text-muted">{{ item.cake.description|truncatechars:30 }}</small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>{{ item.quantity }}</td>
+                                                <td>₹{{ item.cake.price }}</td>
+                                                <td><strong>₹{{ item.subtotal }}</strong></td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr class="table-light">
+                                                <td colspan="3" class="text-end"><strong>Total:</strong></td>
+                                                <td><strong class="text-primary fs-5">₹{{ total }}</strong></td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card shadow mt-4 cake-card" data-aos="fade-up" data-aos-delay="200">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">Coupon Code</h5>
+                            </div>
+                            <div class="card-body">
+                                <form method="post" action="{% url 'apply_coupon' %}">
+                                    {% csrf_token %}
+                                    <div class="row g-2">
+                                        <div class="col-md-8">
+                                            <input type="text" class="form-control" name="coupon_code" placeholder="Enter coupon code (optional)" required>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <button type="submit" class="btn btn-outline-primary w-100">Apply Coupon</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4" data-aos="fade-left" data-aos-delay="400">
+                        <div class="card shadow checkout-form cake-card">
+                            <div class="card-header bg-success text-white">
+                                <h5 class="card-title mb-0">Pickup Information</h5>
+                            </div>
+                            <div class="card-body">
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <div class="mb-3">
+                                        <label for="name" class="form-label">Full Name</label>
+                                        <input type="text" class="form-control" id="name" name="name" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="email" class="form-label">Email Address</label>
+                                        <input type="email" class="form-control" id="email" name="email" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="whatsapp_number" class="form-label">WhatsApp Number</label>
+                                        <input type="tel" class="form-control" id="whatsapp_number" name="whatsapp_number" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="pickup_date" class="form-label">Pickup Date</label>
+                                        <input type="date" class="form-control" id="pickup_date" name="pickup_date" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="coupon_code" class="form-label">Coupon Code (Optional)</label>
+                                        <input type="text" class="form-control" id="coupon_code" name="coupon_code" placeholder="Enter coupon code">
+                                    </div>
+                                    <div class="d-grid">
+                                        <button type="submit" class="btn btn-success btn-lg">Place Order (Cash on Delivery)</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card shadow mt-3 cake-card" data-aos="zoom-in" data-aos-delay="600">
+                            <div class="card-body">
+                                <h6 class="card-title">Secure Checkout</h6>
+                                <p class="card-text small text-muted">
+                                    <i class="fas fa-shield-alt text-success me-2"></i>
+                                    Your order will be processed securely.
+                                </p>
+                                <p class="card-text small text-muted">
+                                    <i class="fas fa-store text-primary me-2"></i>
+                                    Your order will be ready for pickup on your selected date. Payment will be collected at pickup.
+                                </p>
+                                <a href="https://maps.app.goo.gl/6vhFSj9bW87JgUq77" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-map-marker-alt me-1"></i> View Pickup Location
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    // Set minimum date for pickup_date input to today
+    document.addEventListener('DOMContentLoaded', function() {
+        const pickupDateInput = document.getElementById('pickup_date');
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = (today.getMonth() + 1).toString().padStart(2, '0');
+        const day = today.getDate().toString().padStart(2, '0');
+        pickupDateInput.min = `${year}-${month}-${day}`;
+    });
+</script>
+
+{% if razorpay_order_id %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+var options = {
+    "key": "{{ razorpay_key_id }}",
+    "amount": "{{ total|floatformat:0 }}00", // Amount in paisa
+    "currency": "INR",
+    "name": "Rose Cakes",
+    "description": "Order Payment",
+    "order_id": "{{ razorpay_order_id }}",
+    "prefill": {
+        "name": "{{ customer_name }}",
+        "email": "{{ customer_email }}",
+    },
+    "theme": {
+        "color": "#3399cc"
+    },
+    "handler": function (response){
+        // Handle success
+        fetch("{% url 'payment_success' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                window.location.href = "{% url 'order_confirmation' order_id %}";
+            } else {
+                alert("Payment verification failed!");
+            }
+        });
+    }
+};
+var rzp1 = new Razorpay(options);
+document.getElementById('rzp-button1').onclick = function(e){
+    rzp1.open();
+    e.preventDefault();
+}
+</script>
+{% endif %}
+{% endblock %}

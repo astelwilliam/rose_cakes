@@ -1,0 +1,87 @@
+# Hands-on rebuild checklist
+
+Status: implementation tasks are pending. Check an item only after its completion evidence is recorded in [PROGRESS](PROGRESS.md). This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
+
+## P0: preserve and isolate
+
+- [ ] P0-01 Inspect repository status, existing edits, runtime availability, containers, ports and volume mappings.
+- [ ] P0-02 Inventory current database records and uploaded media without exposing customer details.
+- [ ] P0-03 Create consistent database/media backups and record their paths and integrity checks.
+- [ ] P0-04 Restore into an isolated location and validate counts, relations and representative images.
+- [ ] P0-05 Create the separate rebuild Compose environment with PostgreSQL and a free local port.
+- [ ] P0-06 Document exact startup/test commands and verify the legacy data remains intact.
+
+Exit evidence: backup/restore result, environment map and reproducible isolated startup.
+
+## P1: foundation and regression fixes
+
+- [ ] P1-01 Introduce environment-based settings and a placeholder-only configuration example.
+- [ ] P1-02 Add missing policy templates and correct authentication redirects.
+- [ ] P1-03 Handle malformed category and coupon input without server errors.
+- [ ] P1-04 Enforce order ownership and guest authorization.
+- [ ] P1-05 Enforce staff permissions and fix store-settings model-field mismatches.
+- [ ] P1-06 Make cart/logout mutations POST-only with CSRF protection.
+- [ ] P1-07 Run regression and negative authorization tests in isolation.
+
+Exit evidence: prior reproduced route failures resolved; permission and mutation tests pass.
+
+## P2: catalogue and storefront
+
+- [ ] P2-01 Add variants and rehearse additive backfills using copied data.
+- [ ] P2-02 Implement product/variant validation and staff editing.
+- [ ] P2-03 Add clearly labelled, repeatable development fixtures.
+- [ ] P2-04 Build shared layout, menu/search and product pages from UX-SPEC.
+- [ ] P2-05 Implement variant-aware cart, quantity limits and stale-product/price feedback.
+- [ ] P2-06 Check desktop/mobile layout, keyboard behavior and catalogue/cart tests.
+
+Exit evidence: CAT and CART requirements pass; screenshots and test results recorded separately.
+
+## P3: checkout and fulfillment
+
+- [ ] P3-01 Implement configurable opening rules, lead time, holidays and pickup slots.
+- [ ] P3-02 Implement server-side contact, item and slot validation.
+- [ ] P3-03 Implement decimal totals, rounding and one-best-discount behavior.
+- [ ] P3-04 Implement atomic placement, slot/coupon concurrency protection and idempotency.
+- [ ] P3-05 Implement private confirmation/history and authorized staff status transitions.
+- [ ] P3-06 Record pay-at-pickup receipts separately from fulfillment status.
+- [ ] P3-07 Run guest/customer/staff flows, rollback and concurrent-submission tests.
+
+Exit evidence: complete synthetic order journey and transaction-integrity checks pass.
+
+## P4: accounts and notifications
+
+- [ ] P4-01 Complete registration/login/logout/reset and safe return navigation.
+- [ ] P4-02 Implement persistent notification jobs, worker, deduplication and bounded retries.
+- [ ] P4-03 Test order/reset/status messages with local captured email.
+- [ ] P4-04 Configure a real sender only when credentials and recipient-testing authorization are available.
+
+Exit evidence: local account/notification tests pass; real delivery explicitly marked verified or pending.
+
+## P5: optional integrations
+
+Select only the capabilities required by the store. Unselected items are deferred, not failed.
+
+- [ ] P5-01 Record whether online payment, WhatsApp and delivery are selected.
+- [ ] P5-02 If selected, implement sandbox payment creation, signature verification and reconciliation.
+- [ ] P5-03 Test payment replay, incorrect amounts, lost callback, reservation expiry and refunds.
+- [ ] P5-04 If selected, implement consent/template-aware WhatsApp delivery and retry visibility.
+- [ ] P5-05 If selected, implement delivery address, service-area, fee and scheduling rules.
+- [ ] P5-06 Verify absent optional credentials leave the core shop usable.
+
+Exit evidence: selected sandbox scenarios pass; no claim of live readiness based on mocks alone.
+
+## P6: release readiness
+
+- [ ] P6-01 Load owner-reviewed product, contact and policy content; remove development fixtures from release data.
+- [ ] P6-02 Verify accessibility, responsive flows, metadata and nonpublic-page indexing controls.
+- [ ] P6-03 Configure production server, HTTPS, secrets, persistent storage and monitoring.
+- [ ] P6-04 Rehearse migration, backups, restore and a data-aware rollback plan.
+- [ ] P6-05 Complete test-plan release checks and record owner acceptance.
+- [ ] P6-06 Obtain explicit deployment authorization before publishing.
+- [ ] P6-07 After authorized deployment, verify public pages and the agreed safe order scenario.
+
+Exit evidence: release record identifies version, migrations, test evidence, authorization and recovery procedure.
+
+## Completion entry
+
+For every completed task, record task ID, files, test command/scenario, result and remaining limitation. If blocked, record the exact dependency and next action instead of checking the box.

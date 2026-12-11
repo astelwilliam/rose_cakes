@@ -1,0 +1,97 @@
+[
+    {
+        "Route":  "/",
+        "Status":  200,
+        "FinalUrl":  "/"
+    },
+    {
+        "Route":  "/catalog/",
+        "Status":  200,
+        "FinalUrl":  "/catalog/"
+    },
+    {
+        "Route":  "/cart/",
+        "Status":  200,
+        "FinalUrl":  "/cart/"
+    },
+    {
+        "Route":  "/checkout/",
+        "Status":  200,
+        "FinalUrl":  "/checkout/"
+    },
+    {
+        "Route":  "/login/",
+        "Status":  200,
+        "FinalUrl":  "/login/"
+    },
+    {
+        "Route":  "/register/",
+        "Status":  200,
+        "FinalUrl":  "/register/"
+    },
+    {
+        "Route":  "/search/?q=chocolate",
+        "Status":  200,
+        "FinalUrl":  "/search/"
+    },
+    {
+        "Route":  "/search-suggestions/?q=chocolate",
+        "Status":  200,
+        "FinalUrl":  "/search-suggestions/"
+    },
+    {
+        "Route":  "/search-results/?q=chocolate",
+        "Status":  200,
+        "FinalUrl":  "/search-results/"
+    },
+    {
+        "Route":  "/privacy-policy/",
+        "Status":  500,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/terms-conditions/",
+        "Status":  500,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/order-history/",
+        "Status":  404,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/store-admin/",
+        "Status":  404,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/admin/",
+        "Status":  200,
+        "FinalUrl":  "/admin/login/"
+    },
+    {
+        "Route":  "/cake/999999/",
+        "Status":  404,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/catalog/?category=invalid",
+        "Status":  500,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/search/?category=invalid",
+        "Status":  500,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/search-results/?category=invalid",
+        "Status":  500,
+        "FinalUrl":  ""
+    },
+    {
+        "Route":  "/search-suggestions/?q=cake\u0026category=invalid",
+        "Status":  500,
+        "FinalUrl":  ""
+    }
+]

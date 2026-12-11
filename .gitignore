@@ -1,0 +1,14 @@
+backups/
+.uv-cache/
+.uv-python/
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+*.log
+# Historical notes contain a credential; preserve locally, never commit.
+rose_cakes-master/TODO.md

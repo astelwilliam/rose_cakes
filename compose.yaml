@@ -1,0 +1,21 @@
+services:
+  web:
+    build: ./rose_cakes-master
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
+    volumes:
+      - database:/data
+      - ./rose_cakes-master/media:/app/media
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  database:
