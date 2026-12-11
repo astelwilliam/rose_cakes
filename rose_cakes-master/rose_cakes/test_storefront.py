@@ -35,7 +35,7 @@ class StorefrontTests(TestCase):
         self.half.available = False
         self.half.save()
         response = self.client.get(reverse('catalog'))
-        self.assertContains(response, 'From ₹500.00')
+        self.assertContains(response, 'kg ₹500<')
         self.assertNotContains(response, '₹999.00')
         self.cake.active = False
         self.cake.save()

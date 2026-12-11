@@ -152,3 +152,21 @@ class OfferForCakeTests(TestCase):
         self.assertEqual(s['discount_amount'], Decimal('40.00'))
         s = discount_summary(Decimal('1000'), '', items[1:])
         self.assertEqual(s['discount_amount'], Decimal('0.00'))
+
+
+class OfferDisplayTests(TestCase):
+    def test_strip_and_badge_only_on_offer_cake(self):
+        from .models import SpecialOffer
+        now = timezone.now()
+        plum = Cake.objects.create(name='Plum', description='x', price=400, featured=True)
+        CakeVariant.objects.create(cake=plum, sku='PL', weight=1, price=400)
+        choc = Cake.objects.create(name='Choc', description='x', price=900)
+        CakeVariant.objects.create(cake=choc, sku='CH', weight=1, price=900)
+        o = SpecialOffer.objects.create(title='Plum week', description='x', discount_percentage=10,
+                                        valid_from=now - timedelta(hours=1), valid_until=now + timedelta(days=3))
+        o.cakes.set([plum])
+        html = self.client.get('/catalog/').content.decode()
+        self.assertIn('Plum week', html)
+        self.assertEqual(html.count('class="offer-badge"'), 1)
+        self.assertIn('10% off this cake', self.client.get(f'/cake/{plum.id}/').content.decode())
+        self.assertNotIn('offer-note', self.client.get(f'/cake/{choc.id}/').content.decode())

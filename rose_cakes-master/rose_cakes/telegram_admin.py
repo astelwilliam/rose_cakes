@@ -28,6 +28,12 @@ CANCEL_KB = {'keyboard': [[B_CANCEL]], 'resize_keyboard': True}
 STATE = {}
 
 
+def fmt(n):
+    """450.00 -> 450, 0.50 -> 0.5"""
+    d = Decimal(str(n)).normalize()
+    return f"{d:f}"
+
+
 def say(chat, text, markup=None):
     payload = {'chat_id': chat, 'text': text}
     if markup:
@@ -92,12 +98,12 @@ def cake_text(cake):
     lines = [f"🎂 {cake.name}",
              ('🟢 On the menu · മെനുവിൽ ഉണ്ട്' if cake.active else '⚪ Hidden · മറച്ചിരിക്കുന്നു'), '']
     for v in cake.variants.all():
-        lines.append(f"• {v.weight:g} kg — ₹{v.price:g}{'' if v.available else ' (off)'}")
+        lines.append(f"• {fmt(v.weight)} kg — ₹{fmt(v.price)}{'' if v.available else ' (off)'}")
     return '\n'.join(lines)
 
 
 def cake_buttons(cake):
-    rows = [[{'text': f"✏️ ₹ {v.weight:g} kg · വില മാറ്റുക", 'callback_data': f'price:{v.id}'}]
+    rows = [[{'text': f"✏️ ₹ {fmt(v.weight)} kg · വില മാറ്റുക", 'callback_data': f'price:{v.id}'}]
             for v in cake.variants.all()]
     if cake.active:
         rows.append([{'text': '⚪ Hide (sold out) · മറയ്ക്കുക', 'callback_data': f'cakeoff:{cake.id}'}])
@@ -175,8 +181,8 @@ def handle_callback(cb):
         if v is None:
             return 'Not found.'
         STATE[str(chat)] = {'step': 'price', 'variant': v.id}
-        say(chat, f"New price for {v.cake.name} {v.weight:g} kg? Now ₹{v.price:g}. Send only the number.\n"
-                  f"പുതിയ വില അയക്കൂ (ഇപ്പോൾ ₹{v.price:g}). നമ്പർ മാത്രം.", CANCEL_KB)
+        say(chat, f"New price for {v.cake.name} {fmt(v.weight)} kg? Now ₹{fmt(v.price)}. Send only the number.\n"
+                  f"പുതിയ വില അയക്കൂ (ഇപ്പോൾ ₹{fmt(v.price)}). നമ്പർ മാത്രം.", CANCEL_KB)
         return 'Send the new price · പുതിയ വില അയക്കൂ'
     cake = Cake.objects.filter(id=obj_id, is_demo=False).first()
     if cake is None:
@@ -201,6 +207,11 @@ def handle_message(msg):
     key = str(chat)
     text = (msg.get('text') or msg.get('caption') or '').strip()
     state = STATE.get(key)
+    if msg.get('voice') or msg.get('audio'):
+        from .telegram_voice import handle_voice
+        STATE.pop(key, None)
+        handle_voice(chat, msg)
+        return True
 
     if text in (B_CANCEL, '/cancel', '/menu') or text.startswith('/start'):
         STATE.pop(key, None)
@@ -246,7 +257,7 @@ def handle_message(msg):
         v.save(update_fields=['price'])
         refresh_cake_price(v.cake)
         STATE.pop(key, None)
-        say(chat, f"✅ Price changed · വില മാറ്റി: {v.cake.name} {v.weight:g} kg = ₹{price:g}", MENU)
+        say(chat, f"✅ Price changed · വില മാറ്റി: {v.cake.name} {fmt(v.weight)} kg = ₹{fmt(price)}", MENU)
         send_cake(chat, v.cake)
         return True
     if step == 'add_photo':
@@ -332,7 +343,7 @@ def offer_list(chat):
     rows = [[{'text': f"⏹ Stop · നിർത്തുക: {o.title}", 'callback_data': f'offeroff:{o.id}'}] for o in offers]
     rows.append([{'text': '➕ New offer · പുതിയ ഓഫർ', 'callback_data': 'offernew:0'}])
     lines = ['🎁 Running offers · നടക്കുന്ന ഓഫറുകൾ'] + [
-        f"• {o.title}: {o.discount_percentage:g}% off · {offer_cakes_label(o)} · "
+        f"• {o.title}: {fmt(o.discount_percentage)}% off · {offer_cakes_label(o)} · "
         f"till {timezone.localtime(o.valid_until):%d %b}"
         for o in offers] if offers else ['No offers running. · ഓഫറുകൾ ഇല്ല.']
     say(chat, '\n'.join(lines), {'inline_keyboard': rows})
@@ -360,7 +371,7 @@ def coupon_list(chat):
     rows = [[{'text': f"⏹ Stop · നിർത്തുക: {c.code}", 'callback_data': f'couponoff:{c.id}'}] for c in coupons]
     rows.append([{'text': '➕ New coupon · പുതിയ കൂപ്പൺ', 'callback_data': 'couponnew:0'}])
     lines = ['🏷️ Active coupons · സജീവ കൂപ്പണുകൾ'] + [
-        f"• {c.code}: {c.discount_percentage:g}% off · used {c.used_count}/{c.usage_limit} · "
+        f"• {c.code}: {fmt(c.discount_percentage)}% off · used {c.used_count}/{c.usage_limit} · "
         f"till {timezone.localtime(c.valid_until):%d %b}" for c in coupons] if coupons else ['No coupons. · കൂപ്പണുകൾ ഇല്ല.']
     say(chat, '\n'.join(lines), {'inline_keyboard': rows})
 
@@ -400,7 +411,7 @@ def class_buttons(c):
 
 
 def class_text(c):
-    price = f"₹{c.price:g}" if c.price is not None else '-'
+    price = f"₹{fmt(c.price)}" if c.price is not None else '-'
     return (f"{'🟢' if c.is_published else '⚪'} {c.title}\n{c.summary}\n"
             f"Price · ഫീസ്: {price}" + (f" · {c.duration}" if c.duration else ''))
 
@@ -526,7 +537,7 @@ def step2_message(chat, key, state, msg, text):
                                         valid_from=timezone.now(), valid_until=ends_in(days))
         o.cakes.set(Cake.objects.filter(id__in=state.get('cakes', [])))
         STATE.pop(key, None)
-        say(chat, f"✅ Offer started · ഓഫർ തുടങ്ങി: {o.title}, {o.discount_percentage:g}% off on {offer_cakes_label(o)}, till "
+        say(chat, f"✅ Offer started · ഓഫർ തുടങ്ങി: {o.title}, {fmt(o.discount_percentage)}% off on {offer_cakes_label(o)}, till "
                   f"{timezone.localtime(o.valid_until):%d %b}. The discount is applied automatically at checkout.\n"
                   f"ചെക്കൗട്ടിൽ തനിയെ കിഴിവ് കിട്ടും.", MENU)
         return
@@ -545,7 +556,7 @@ def step2_message(chat, key, state, msg, text):
         c = Coupon.objects.create(code=state['code'], discount_percentage=state['percent'], active=True,
                                   valid_from=timezone.now(), valid_until=ends_in(days))
         STATE.pop(key, None)
-        say(chat, f"✅ Coupon ready · കൂപ്പൺ തയ്യാർ: {c.code} = {c.discount_percentage:g}% off till "
+        say(chat, f"✅ Coupon ready · കൂപ്പൺ തയ്യാർ: {c.code} = {fmt(c.discount_percentage)}% off till "
                   f"{timezone.localtime(c.valid_until):%d %b}. Share this code with customers.\n"
                   f"ഈ കോഡ് ഉപഭോക്താക്കൾക്ക് അയക്കൂ.", MENU)
         return

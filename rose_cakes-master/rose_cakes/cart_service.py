@@ -36,7 +36,7 @@ def visible_products(queryset):
     queryset = queryset.filter(active=True)
     if not (settings.DEBUG and getattr(settings, 'ISOLATED_REBUILD', False)):
         queryset = queryset.filter(is_demo=False)
-    return queryset
+    return queryset.prefetch_related('variants')
 
 
 def available(variant):

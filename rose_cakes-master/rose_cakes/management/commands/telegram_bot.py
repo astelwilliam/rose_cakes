@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from rose_cakes import telegram_admin as tga
 from rose_cakes import telegram_alerts as tg
+from rose_cakes import telegram_voice as tgv
 
 SUMMARY_HOUR = 8  # local time (Asia/Kolkata)
 
@@ -46,7 +47,9 @@ class Command(BaseCommand):
     def _handle(self, update):
         if 'callback_query' in update:
             cb = update['callback_query']
-            reply = tga.handle_callback(cb)
+            reply = tgv.handle_callback(cb)
+            if reply is None:
+                reply = tga.handle_callback(cb)
             if reply is not None:
                 tg.call('answerCallbackQuery', {'callback_query_id': cb['id'], 'text': reply})
                 return
