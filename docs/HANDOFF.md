@@ -4,7 +4,7 @@ Last updated: 2026-12-11. This is the entry point for anyone continuing the rebu
 
 ## Objective and authorized scope
 
-The user requested testing of the existing cake shop, a standard approach, and rebuild documentation before implementation. Documentation is complete; implementation has not started. Continue from the user's latest instruction. This handoff does not independently authorize publishing, paid accounts, external messages or deleting data.
+The user requested testing of the existing cake shop, a standard approach, and rebuild documentation before implementation, then resumed work. Documentation and the Phase 0 preservation/isolation slice are complete with recovery limitations in PROGRESS.md. Apply workspace SKILLl.md as explicitly requested. This handoff does not independently authorize publishing, paid accounts, external messages or deleting data.
 
 ## Workspace
 
@@ -42,7 +42,7 @@ The agent shell could not locate Docker or a usable Python installation, althoug
 
 ## First implementation slice
 
-Phase 0 only: inventory the checkout and running environment, identify existing database/media contents, establish a verified backup, then prepare an isolated rebuild environment with separate database storage and a nonconflicting localhost port. Record actual commands, locations and restore evidence before schema work.
+Next: Phase 1 foundation and known defects, using the isolated rebuild on port 8001. Phase 0 evidence is in PROGRESS.md. Legacy port 8000 and its SQLite/media storage remain separate. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker now works through the approved elevated shell; the sandbox launcher still reports helper_unknown_error. No system Python installation was needed.
 
 Use [operations](OPERATIONS.md) for preservation requirements. If access prevents backup or isolation, report the exact blocker and leave dependent migration work pending.
 

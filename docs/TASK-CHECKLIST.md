@@ -1,15 +1,15 @@
 # Hands-on rebuild checklist
 
-Status: implementation tasks are pending. Check an item only after its completion evidence is recorded in [PROGRESS](PROGRESS.md). This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
+Status: Phase 0 infrastructure is verified with the recovery limitations in [PROGRESS](PROGRESS.md); application phases remain pending. This checklist operationalizes [the implementation plan](IMPLEMENTATION-PLAN.md); it does not replace its acceptance criteria.
 
 ## P0: preserve and isolate
 
-- [ ] P0-01 Inspect repository status, existing edits, runtime availability, containers, ports and volume mappings.
-- [ ] P0-02 Inventory current database records and uploaded media without exposing customer details.
-- [ ] P0-03 Create consistent database/media backups and record their paths and integrity checks.
-- [ ] P0-04 Restore into an isolated location and validate counts, relations and representative images.
-- [ ] P0-05 Create the separate rebuild Compose environment with PostgreSQL and a free local port.
-- [ ] P0-06 Document exact startup/test commands and verify the legacy data remains intact.
+- [x] P0-01 Inspect repository status, existing edits, runtime availability, containers, ports and volume mappings.
+- [x] P0-02 Inventory current database records and uploaded media without exposing customer details.
+- [x] P0-03 Create consistent database/media backups and record their paths and integrity checks.
+- [x] P0-04 Restore into an isolated location and validate counts, relations and representative images. Empty business tables limit behavioral recovery evidence.
+- [x] P0-05 Create the separate rebuild Compose environment with PostgreSQL and a free local port.
+- [x] P0-06 Document exact startup/test commands and preserve legacy storage; legacy HTTP returned 200 after restart.
 
 Exit evidence: backup/restore result, environment map and reproducible isolated startup.
 

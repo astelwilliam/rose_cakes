@@ -4,9 +4,9 @@ The user authorized local commits for each completed milestone on 2026-12-11. No
 
 | Milestone | Deliverable | Required evidence | Status |
 | --- | --- | --- | --- |
-| M0 | Preserved source baseline and rebuild documentation | Source hash verification, valid document links, secret exclusions | In progress |
-| M1 | Backup and isolated environment tooling | Script checks; explicitly record runtime checks if blocked | In progress |
-| M2 | Working isolated runtime and verified data recovery | Actual backup/restore, PostgreSQL migrations and HTTP health | Pending |
+| M0 | Preserved source baseline and rebuild documentation | 211 source backup hashes verified; baseline commit 803f829 | Baseline committed |
+| M1 | Backup and isolated environment tooling | Backup script executed successfully; separate Compose environment built; commit c615b50 | Verified and committed |
+| M2 | Working isolated runtime and verified data recovery | Integrity/count/image checks passed; PostgreSQL migrations and HTTP health passed; no users/orders available for behavioral recovery tests | Verified with limits |
 | M3 | Foundation and security fixes | Regression and authorization tests | Pending |
 | M4 | Catalogue, variants and cart | Catalogue/cart tests and responsive review | Pending |
 | M5 | Checkout and staff fulfillment | Full journey, atomicity and concurrency tests | Pending |

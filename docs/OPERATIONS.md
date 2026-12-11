@@ -18,7 +18,9 @@ Database: Compose database volume, /data/db.sqlite3 in the current container. Me
 
 ## Planned rebuild environment
 
-Use a distinct Compose project/volume and a separate localhost port while the legacy site remains available. Exact files, service names and commands will be documented when created. Test databases must be separate from both environments.
+Implemented in compose.rebuild.yaml: project rose-cakes-rebuild, localhost:8001, separate rebuild_database and rebuild_media volumes. Copy .env.example to .env.rebuild and replace its placeholder on first setup. Run `docker compose --env-file .env.rebuild -f compose.rebuild.yaml up --build -d --wait`. PostgreSQL has no published host port. Email uses the console backend. Test databases must remain separate from both environments.
+
+Run `./scripts/backup-local.ps1` from PowerShell for a consistent legacy backup and structural restore check. It briefly stops the legacy web service, copies SQLite and media, and restarts the service in a finally block. It verifies a separate database copy in a network-disabled container and writes verification.json and a SHA256 manifest under backups/runtime-TIMESTAMP. Backups contain private data and remain ignored by Git. This script does not establish production retention or prove customer login/order recovery when the database is empty.
 
 ## Backup and restore requirements
 
