@@ -91,3 +91,10 @@ Phase 3 / P3-01: configurable opening rules, lead time, holidays and pickup slot
 - Legacy and rebuild services left running. Browser, checkout, regression suite, lint, security fixes and production readiness remain unverified/pending.
 - Baseline local commit: 803f829 (`chore: preserve legacy baseline and rebuild plan`). Nothing pushed or deployed.
 - Tooling local commit: c615b50 (`chore: add verified backup and isolated rebuild tooling`). Startup with the ignored environment file was rerun; both rebuild services remained healthy.
+
+## 2026-12-12 feature-complete
+
+- Built: real menu, Telegram alerts + full Telegram admin, Malayalam voice (Gemini), per-cake offers on the site, sticky header, live search and categories, bilingual admin, policy pages, `settings_prod.py`.
+- 89 tests pass; `check --deploy` clean.
+- Pushed to github.com/astelwilliam/rose_cakes with milestone tags v0.1–v0.8. Old public branches replaced; personal notes and class media removed from history.
+- Next: deploy to Oracle Always Free (see HANDOFF.md).

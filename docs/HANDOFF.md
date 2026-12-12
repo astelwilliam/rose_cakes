@@ -1,77 +1,40 @@
-# Developer and agent handoff
+# Developer handoff
 
-Last updated: 2026-12-12. This is the entry point for anyone continuing the rebuild.
+Last updated: 2026-12-12. Start here.
 
-## Objective and authorized scope
+## Where things stand
 
-The user requested testing of the existing cake shop, a standard approach, and rebuild documentation before implementation, then resumed work. Documentation and the Phase 0 preservation/isolation slice are complete with recovery limitations in PROGRESS.md. Apply workspace SKILLl.md as explicitly requested. This handoff does not independently authorize publishing, paid accounts, external messages or deleting data.
+All planned features are built and tested (89 tests pass, `check --deploy` clean with `settings_prod`). The site runs locally in Docker at http://localhost:8001. It is **not deployed**.
 
-## Workspace
+Milestones are git tags: `v0.1-legacy-baseline` … `v0.8-prelaunch`.
 
-- Workspace: `C:\coding\rose_cakes-master`
-- Django application: `rose_cakes-master/`
-- Rebuild Compose configuration: `compose.rebuild.yaml` with `.env.rebuild` (PostgreSQL, http://localhost:8001)
-- Legacy Compose configuration: `compose.yaml` (stopped; SQLite)
-- Legacy URL: `http://localhost:8000`
-- Legacy database: Compose `database` volume, mounted at `/data/db.sqlite3`
-- Legacy uploaded media: `rose_cakes-master/media`, mounted at `/app/media`
+## Next: go live
 
-Recheck running services and data before making changes. The URL and paths describe the recorded setup, not a guarantee the server is currently running.
+1. Server: Oracle Cloud Always Free (Ubuntu, Ampere A1), chosen by the owner. Not created yet.
+2. Add gunicorn + Caddy (HTTPS) to a production compose file, plus a daily `pg_dump` backup. Owner must approve adding them.
+3. Deploy with `DJANGO_SETTINGS_MODULE=cake_store.settings_prod`, `DJANGO_DEBUG=false`, `SITE_DOMAIN`, a new `DJANGO_SECRET_KEY`.
+4. Copy the database and media volume; run `collectstatic`.
+5. Free domain (duckdns) first; a real domain later.
+6. Test a real order from a phone; check the Telegram alert.
 
-## Read in this order
+Owner to-dos: create the owner's admin login (`createsuperuser`); fix test prices left in the data (carrot cake ₹60000, plum cake 1 kg ₹750).
 
-1. [Progress](PROGRESS.md) and [baseline audit](../SITE-AUDIT.md).
-2. [Requirements](REQUIREMENTS.md) and [decisions](DECISIONS.md).
-3. [Implementation plan](IMPLEMENTATION-PLAN.md) and [task checklist](TASK-CHECKLIST.md).
-4. The relevant architecture, data model, route, security and testing documents linked from [the index](README.md).
+## How it fits together
 
-## Completed and verified
+- `web`: Django storefront + admin. `bot`: `python manage.py telegram_bot`, long-polling; only `TELEGRAM_CHAT_ID` may use it. Both share the media volume.
+- Telegram callbacks are routed in order: `telegram_voice` → `telegram_admin` → `telegram_alerts`.
+- `telegram_admin` keeps per-chat menu state in memory (lost on restart; that is fine).
+- Voice: audio → Gemini `generateContent` (JSON reply) → `describe()` validates ids/ranges → owner taps Yes → `execute()`.
+- Offers: `SpecialOffer.cakes` empty = all cakes. `cart_service.discount_summary()` applies the single best discount to matching cart lines only.
+- Every admin or Telegram status change sends a Telegram alert (`send_admin_status_alert`).
 
-Docker configuration, pinned baseline dependencies and local storage settings were added before this documentation phase. The user reported a successful image build and container start. Later direct HTTP requests reached the site.
+## Rules
 
-Baseline testing recorded 19 route requests and five successful local asset requests. Normal public pages rendered; policy pages and malformed category filters failed, and protected routes redirected to a missing login URL. Source review identified additional authorization and checkout-integrity defects. See the audit for the distinction between reproduced failures and source findings.
+- Secrets only in `.env.rebuild` / server env. Never commit or print them.
+- Back up the database (`pg_dump -Fc`) before migrations or deleting data.
+- Rebuild after code changes: `docker compose --env-file .env.rebuild -f compose.rebuild.yaml up --build -d --wait`.
+- No paid services or accounts without the owner's OK.
 
-Fourteen initial planning Markdown files were created with no broken local links. Phases 0, 1 and 2 are now implemented and verified with the limits in PROGRESS.md and PHASE2-VERIFY.md. Production deployment and live provider connections remain pending.
+## Other docs
 
-## Not verified
-
-Owner visual/content acceptance, authenticated staff browser flows, complete production ordering, real email delivery, payment and WhatsApp remain unverified. Phase 2 browser checks and PostgreSQL restore/migration rehearsal are recorded in PHASE2-VERIFY.md. Current rebuild contains three labelled demo products/six variants; recheck before making data changes.
-
-## Environment limitations previously encountered
-
-The agent shell could not locate Docker or a usable Python installation, although Docker worked in the user's terminal. Python download was blocked in that session. Browser automation reported an unavailable access host; direct PowerShell HTTP requests worked. These were session limitations, not proof of an application defect. Revalidate access before choosing a fallback.
-
-## First implementation slice
-
-Next: Phase 3 / P3-01 pickup scheduling, followed by atomic/idempotent checkout and fulfillment. Phase 2 passed 44 regression tests, 27 browser assertions and a no-JavaScript cart flow; see PHASE2-VERIFY.md. Migrations 0010–0012 are applied only to the rebuild. Customer pages/cart/checkout now use variants, with explicit changed-price/option review and order snapshots. Real photos/content remain pending. Legacy SQLite/media remain separate and the legacy container is stopped. Rebuild containers are healthy/running on port 8001. Use `docker compose --env-file .env.rebuild -f compose.rebuild.yaml` for rebuild commands. Docker works through the approved elevated shell; the sandbox launcher reports helper_unknown_error. No system Python installation was needed. Phase 2 is committed as 10d4652 on local main (not pushed). Git needs `-c safe.directory=C:/coding/rose_cakes-master` because .git is owned by another Windows user. Browser scripts are in scripts/phase2-*-check.js and screenshots in ignored output/playwright/.
-
-Use [operations](OPERATIONS.md) for preservation requirements. If access prevents backup or isolation, report the exact blocker and leave dependent migration work pending.
-
-## Guardrails
-
-- Preserve existing source changes, migration history, database volumes and uploads.
-- Do not use `docker compose down -v` against data that must be retained.
-- Do not reuse credentials or treat completion marks in historical TODO files as verified requirements.
-- Keep credentials out of source, Markdown, command output and screenshots.
-- Use synthetic fixtures in an isolated environment; never silently add sample orders to the working store.
-- Treat PostgreSQL, single-best-discount rules and pickup-first behavior as documented working decisions; owner-specific details remain pending.
-- Update progress with evidence. Passing HTTP requests do not establish visual or full-flow acceptance.
-
-## Required handoff update after each work session
-
-Record completed task IDs, changed files, checks and outcomes, remaining failures, environment/branch identity if available, data migrations performed, services left running and the next executable task. Include commands without secrets. Distinguish planned, implemented, tested and deployed.
-
-### Session entry template
-
-```text
-Date:
-Task IDs and scope:
-Files changed:
-Environment / revision:
-Data or migration changes:
-Checks and results:
-Evidence artifacts:
-Unverified behavior / blockers:
-Services left running:
-Next task:
-```
+[Decisions](DECISIONS.md) · [Data model](DATA-MODEL.md) · [Routes](ROUTES.md) · [Security](SECURITY.md) · [Telegram setup](TELEGRAM-SETUP.md) · [Operations](OPERATIONS.md) · [Progress log](PROGRESS.md)
