@@ -42,3 +42,8 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'root': {'handlers': ['console'], 'level': 'WARNING'},
 }
+
+# Behind Caddy: the real visitor IP is in X-Forwarded-For (used by the login lockout).
+TRUST_X_FORWARDED_FOR = True
+if ADMIN_PATH in ('admin/', 'store-admin/') or len(ADMIN_PATH) < 9:
+    raise ImproperlyConfigured('Set DJANGO_ADMIN_PATH to a hard-to-guess address (8+ characters), not "admin".')

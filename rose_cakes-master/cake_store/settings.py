@@ -33,6 +33,13 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
 LOGIN_URL = '/login/'
+
+# Wrong-password lockout (rose_cakes/login_guard.py)
+AUTHENTICATION_BACKENDS = ['rose_cakes.login_guard.GuardedBackend']
+TRUST_X_FORWARDED_FOR = False
+
+# Admin address. Set DJANGO_ADMIN_PATH to something hard to guess on the live site.
+ADMIN_PATH = os.environ.get('DJANGO_ADMIN_PATH', 'admin').strip('/') + '/'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

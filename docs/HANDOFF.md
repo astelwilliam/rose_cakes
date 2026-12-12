@@ -12,7 +12,7 @@ Milestones are git tags: `v0.1-legacy-baseline` … `v0.8-prelaunch`.
 
 1. Server: Oracle Cloud Always Free (Ubuntu, Ampere A1), chosen by the owner. Not created yet.
 2. Add gunicorn + Caddy (HTTPS) to a production compose file, plus a daily `pg_dump` backup. Owner must approve adding them.
-3. Deploy with `DJANGO_SETTINGS_MODULE=cake_store.settings_prod`, `DJANGO_DEBUG=false`, `SITE_DOMAIN`, a new `DJANGO_SECRET_KEY`.
+3. Deploy with `DJANGO_SETTINGS_MODULE=cake_store.settings_prod`, `DJANGO_DEBUG=false`, `SITE_DOMAIN`, a new `DJANGO_SECRET_KEY` and a secret `DJANGO_ADMIN_PATH` (prod refuses `admin`). Server hardening: firewall 22/80/443 only, SSH key login only, unattended security updates.
 4. Copy the database and media volume; run `collectstatic`.
 5. Free domain (duckdns) first; a real domain later.
 6. Test a real order from a phone; check the Telegram alert.
@@ -27,6 +27,11 @@ Owner to-dos: create the owner's admin login (`createsuperuser`); fix test price
 - Voice: audio → Gemini `generateContent` (JSON reply) → `describe()` validates ids/ranges → owner taps Yes → `execute()`.
 - Offers: `SpecialOffer.cakes` empty = all cakes. `cart_service.discount_summary()` applies the single best discount to matching cart lines only.
 - Every admin or Telegram status change sends a Telegram alert (`send_admin_status_alert`).
+
+## Security
+
+- Login lockout: 5 wrong passwords per username, or 20 per IP, locks for 15 minutes (`rose_cakes/login_guard.py`). Uses the cache; with several gunicorn workers use a shared cache (database or Redis) so counts are shared.
+- Admin address comes from `DJANGO_ADMIN_PATH` (default `admin` in dev only).
 
 ## Rules
 

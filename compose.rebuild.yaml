@@ -21,6 +21,7 @@ services:
       DJANGO_SETTINGS_MODULE: cake_store.settings_rebuild
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      DJANGO_ADMIN_PATH: ${DJANGO_ADMIN_PATH:-admin}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
       POSTGRES_DB: rose_rebuild
       POSTGRES_USER: rose_rebuild
@@ -51,6 +52,7 @@ services:
       DJANGO_SETTINGS_MODULE: cake_store.settings_rebuild
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      DJANGO_ADMIN_PATH: ${DJANGO_ADMIN_PATH:-admin}
       POSTGRES_DB: rose_rebuild
       POSTGRES_USER: rose_rebuild
       POSTGRES_PASSWORD: ${REBUILD_DB_PASSWORD:?Set REBUILD_DB_PASSWORD in .env.rebuild}

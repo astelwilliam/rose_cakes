@@ -20,7 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path(settings.ADMIN_PATH, admin.site.urls),
     path('', include('rose_cakes.urls')),
     path('store-admin/', include('store_admin_app.urls')),
 ]
