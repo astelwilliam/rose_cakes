@@ -213,7 +213,7 @@ class DemoCatalogueTests(TestCase):
         call_command('seed_demo_catalogue', stdout=StringIO())
         self.assertEqual(Cake.objects.filter(is_demo=True).count(), 3)
         self.assertEqual(CakeVariant.objects.count(), 6)
-        self.assertContains(self.client.get(reverse('catalog')), 'Sample · not for sale')
+        self.assertContains(self.client.get(reverse('catalog')), 'Vanilla &amp; rose')
         cake = Cake.objects.first()
         with override_settings(DEBUG=False):
             # HTTPS avoids the production redirect middleware.

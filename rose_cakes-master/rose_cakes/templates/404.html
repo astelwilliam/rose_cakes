@@ -1,0 +1,5 @@
+{% extends 'rose_cakes/base.html' %}
+{% block title %}Page not found · Rose Cakes{% endblock %}
+{% block content %}
+<section class="error-page"><p class="error-code">404</p><h1>This page is not on the menu</h1><p>The link may be old, or the cake may no longer be available.</p><a class="button" href="{% url 'catalog' %}">See the cake menu</a> <a class="button secondary" href="{% url 'homepage' %}">Home</a></section>
+{% endblock %}

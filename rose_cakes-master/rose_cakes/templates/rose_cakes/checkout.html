@@ -1,6 +1,6 @@
 {% extends 'rose_cakes/base.html' %}{% block title %}Pickup details · Rose Cakes{% endblock %}{% block content %}
 <header class="page-heading"><h1>Pickup details</h1><p><a href="{% url 'cart' %}">Return to your cake box</a></p></header>
-{% if development_store %}<p class="notice">Development preview: pickup scheduling is not yet available. Orders here are for testing only.</p>{% endif %}
+
 <div class="cart-layout"><div><h2>Your selection</h2>{% for item in cart_items %}<article class="cart-line"><h3>{{ item.name }}</h3><p>{{ item.options }}</p><p>{{ item.quantity }} × ₹{{ item.price|floatformat:2 }} = ₹{{ item.subtotal|floatformat:2 }}</p>{% if item.message %}<p>Cake message: {{ item.message }}</p>{% endif %}</article>{% endfor %}
 <dl class="totals"><dt>Subtotal</dt><dd>₹{{ total|floatformat:2 }}</dd><dt>Discount</dt><dd>−₹{{ discount_amount|floatformat:2 }}</dd><dt class="grand-total">Total</dt><dd class="grand-total">₹{{ final_total|floatformat:2 }}</dd></dl></div>
 <form method="post" class="cart-summary checkout-form">{% csrf_token %}<h2>Your details</h2>{% if not user.is_authenticated %}<p>Continue as a guest or <a href="{% url 'login' %}">sign in</a>.</p>{% endif %}
@@ -8,4 +8,4 @@
 <label for="email">Email address</label><input id="email" name="email" type="email" required>
 <label for="whatsapp_number">WhatsApp number</label><input id="whatsapp_number" name="whatsapp_number" type="tel" maxlength="20" required placeholder="e.g. 98470 12345" autocomplete="tel"><p class="muted">We confirm your order on WhatsApp.</p>
 <label for="pickup_date">Requested pickup date</label><input id="pickup_date" name="pickup_date" type="date" min="{{ earliest_pickup|date:'Y-m-d' }}" required><p class="muted">Every cake is home-made to order, so pickup is at least 24 hours away (earliest {{ earliest_pickup|date:'D j M' }}). Pickup only, Fort Kochi. The store will confirm your order. Payment is collected at pickup.</p>
-<button class="button" type="submit">{% if development_store %}Place test order{% else %}Request pickup order{% endif %}</button></form></div>{% endblock %}
+<button class="button" type="submit">Request pickup order</button></form></div>{% endblock %}

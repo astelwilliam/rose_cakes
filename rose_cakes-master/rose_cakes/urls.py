@@ -1,8 +1,13 @@
 from django.urls import path
-from . import views, storefront, classes
+from django.templatetags.static import static
+from django.views.generic import RedirectView
+from . import views, storefront, classes, seo
 
 urlpatterns = [
     path('', storefront.homepage, name='homepage'),
+    path('robots.txt', seo.robots_txt, name='robots'),
+    path('sitemap.xml', seo.sitemap_xml, name='sitemap'),
+    path('favicon.ico', RedirectView.as_view(url=static('images/rose-icon.svg'), permanent=True)),
     path('catalog/', storefront.catalog, name='catalog'),
     path('cake/<int:cake_id>/', storefront.cake_detail, name='cake_detail'),
     path('add-to-cart/<int:cake_id>/', storefront.add_to_cart, name='add_to_cart'),
