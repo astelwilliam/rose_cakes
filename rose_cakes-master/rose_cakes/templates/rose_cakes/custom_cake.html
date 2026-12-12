@@ -1,0 +1,31 @@
+{% extends 'rose_cakes/base.html' %}
+{% block title %}Custom cake · Rose Cakes{% endblock %}
+{% block description %}Have a cake design in mind? Send us a photo and we will tell you if we can make it, and the price. Home-made in Fort Kochi.{% endblock %}
+{% block og_title %}Your own cake design · Rose Cakes{% endblock %}
+{% block content %}
+<section class="custom-page">
+<header class="page-heading"><h1>Your own cake design</h1>
+<p>Seen a cake you love? Send us a photo. We will look at it and reply on WhatsApp, usually within a few hours, to say if we can make it and the price.</p></header>
+<ol class="custom-steps"><li><b>Send a photo</b> of the design</li><li><b>We reply on WhatsApp</b> with a price</li><li><b>You say yes</b> then we bake and you pick up</li></ol>
+<form method="post" enctype="multipart/form-data" class="custom-form" novalidate>{% csrf_token %}
+{% if form.non_field_errors %}<p class="notice error">{{ form.non_field_errors|join:' ' }}</p>{% endif %}
+<div class="photo-drop"><label for="{{ form.photos.id_for_label }}">{{ form.photos.label }}</label>{{ form.photos }}
+<p class="muted">A screenshot from Instagram or Pinterest is fine. Up to {{ max_photos }} photos.</p>
+<div class="photo-previews" aria-live="polite"></div>
+{% if form.photos.errors %}<p class="notice error">{{ form.photos.errors|join:' ' }}</p>{% endif %}</div>
+<div class="custom-grid">
+{% for field in form %}{% if field.name != 'photos' and field.name != 'website' %}
+<div class="field{% if field.name == 'details' %} wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+{% if field.name == 'pickup_date' %}<small>At least {{ min_days }} days from today, so we have time to plan your design.</small>{% endif %}
+{% if field.errors %}<p class="notice error">{{ field.errors|join:' ' }}</p>{% endif %}</div>
+{% endif %}{% endfor %}
+</div>
+<div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Leave empty</label>{{ form.website }}</div>
+<p class="muted small-print">The price depends on the design, so we confirm it with you first. Nothing is booked until you say yes on WhatsApp. Pickup only, pay at pickup.</p>
+<button class="button" type="submit">Send my design</button>
+</form>
+</section>
+<script>(function(){var i=document.getElementById('{{ form.photos.id_for_label }}'),b=document.querySelector('.photo-previews');if(!i||!b)return;
+i.addEventListener('change',function(){b.innerHTML='';Array.prototype.slice.call(i.files,0,{{ max_photos }}).forEach(function(f){if(!/^image\//.test(f.type))return;var im=document.createElement('img');im.alt='Your photo';im.src=URL.createObjectURL(f);b.appendChild(im)});
+if(i.files.length>{{ max_photos }}){var p=document.createElement('p');p.className='notice error';p.textContent='Only the first {{ max_photos }} photos will be sent.';b.appendChild(p)}})})();</script>
+{% endblock %}

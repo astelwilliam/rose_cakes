@@ -1,0 +1,8 @@
+{% extends 'rose_cakes/base.html' %}
+{% block title %}Design sent · Rose Cakes{% endblock %}
+{% block content %}
+<section class="custom-page custom-sent"><p class="sent-icon" aria-hidden="true">🎂</p><h1>Thank you, {{ req.name }}!</h1>
+<p>We have your design (request #{{ req.id }}) for <b>{{ req.pickup_date|date:'l j F' }}</b>. We will reply on WhatsApp at <b>{{ req.whatsapp }}</b>, usually within a few hours, with the price.</p>
+<p class="muted">Nothing is booked yet. You confirm on WhatsApp once you see the price.</p>
+<a class="button" href="{% url 'catalog' %}">See the cake menu</a> <a class="button secondary" href="{% url 'homepage' %}">Home</a></section>
+{% endblock %}

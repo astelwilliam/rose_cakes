@@ -20,8 +20,9 @@ B_OFFERS = '🎁 Offers · ഓഫറുകൾ'
 B_COUPONS = '🏷️ Coupons · കൂപ്പണുകൾ'
 B_CLASSES = '👩‍🍳 Classes · ക്ലാസുകൾ'
 B_CANCEL = '✖️ Cancel · റദ്ദാക്കുക'
+B_CUSTOM = '🎨 Custom cakes · കസ്റ്റം കേക്കുകൾ'
 
-MENU = {'keyboard': [[B_TODAY, B_WAITING], [B_FIND, B_CAKES], [B_ADD, B_OFFERS], [B_COUPONS, B_CLASSES]], 'resize_keyboard': True, 'is_persistent': True}
+MENU = {'keyboard': [[B_TODAY, B_WAITING], [B_FIND, B_CAKES], [B_ADD, B_OFFERS], [B_COUPONS, B_CLASSES], [B_CUSTOM]], 'resize_keyboard': True, 'is_persistent': True}
 CANCEL_KB = {'keyboard': [[B_CANCEL]], 'resize_keyboard': True}
 
 # chat_id -> {'step': ..., ...}; one owner, one bot process, so memory is enough
@@ -166,6 +167,9 @@ def download_file(file_id):
 def handle_callback(cb):
     """Cake buttons. Returns reply text if handled, else None."""
     data = cb.get('data', '')
+    from . import telegram_custom
+    if data.split(':', 1)[0] in telegram_custom.CALLBACKS:
+        return telegram_custom.handle_callback(cb, STATE)
     if data.split(':', 1)[0] in ('catpick', 'setcat', 'catnew'):
         return category_callback(cb)
     if data.split(':', 1)[0] in STEP2_CALLBACKS:
@@ -242,8 +246,14 @@ def handle_message(msg):
         STATE.pop(key, None); coupon_list(chat); return True
     if text == B_CLASSES:
         STATE.pop(key, None); class_menu(chat); return True
+    if text == B_CUSTOM:
+        from .telegram_custom import list_requests
+        STATE.pop(key, None); list_requests(chat); return True
 
     step = (state or {}).get('step')
+    if step == 'cq_price':
+        from .telegram_custom import handle_price
+        return handle_price(chat, STATE, text, MENU)
     if step and step.split('_')[0] in ('offer', 'coupon', 'class', 'gallery'):
         step2_message(chat, key, state, msg, text)
         return True

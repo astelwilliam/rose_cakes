@@ -28,6 +28,8 @@ class Command(BaseCommand):
                 try:
                     tg.call('sendMessage', {'chat_id': tg._chat_id(), 'text': tg.daily_summary_text()})
                     last_summary = now.date()
+                    from rose_cakes.telegram_custom import purge_old_photos
+                    purge_old_photos()
                 except Exception as exc:
                     self.stderr.write(f'summary failed: {exc.__class__.__name__}')
             try:

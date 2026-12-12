@@ -1,5 +1,5 @@
 {% extends 'rose_cakes/base.html' %}{% block title %}The cake menu · Rose Cakes{% endblock %}{% block description %}All Rose Cakes with sizes and prices: birthday, Christmas plum, chocolate and custom theme cakes. Home-made in Fort Kochi.{% endblock %}{% block og_title %}The cake menu · Rose Cakes{% endblock %}
-{% block content %}<header class="page-heading"><h1>The cake menu</h1><p>Something to share. Something to celebrate.</p></header>
+{% block content %}<header class="page-heading"><h1>The cake menu</h1><p>Something to share. Something to celebrate.</p><p>Have a design in mind? <a href="{% url 'custom_cake' %}">Send us a photo for a custom cake →</a></p></header>
 <form method="get" action="{% url 'catalog' %}" class="menu-search" role="search" data-live-search>
 <label for="cake-search" class="sr-only">Find a cake</label>
 <div class="search-box"><span class="search-icon" aria-hidden="true">🔍</span><input id="cake-search" name="q" type="search" maxlength="200" placeholder="Search plum, chocolate…" value="{{ query }}" autocomplete="off" enterkeyhint="search">{% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}{% if on_offer %}<input type="hidden" name="offer" value="1">{% endif %}<button class="search-go" type="submit">Search</button></div>

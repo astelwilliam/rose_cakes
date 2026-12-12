@@ -1,7 +1,7 @@
 from django.urls import path
 from django.templatetags.static import static
 from django.views.generic import RedirectView
-from . import views, storefront, classes, seo
+from . import views, storefront, classes, seo, custom
 
 urlpatterns = [
     path('', storefront.homepage, name='homepage'),
@@ -17,6 +17,7 @@ urlpatterns = [
     path('cart/<str:key>/update/', storefront.update_cart, name='update_cart'),
     path('cart/<str:key>/remove/', storefront.remove_cart_item, name='remove_cart_item'),
     path('classes/', classes.classes, name='classes'),
+    path('custom-cake/', custom.custom_cake, name='custom_cake'),
     path('checkout/', views.checkout, name='checkout'),
     path('order-confirmation/<int:order_id>/', views.order_confirmation, name='order_confirmation'),
     path('order-history/', views.order_history, name='order_history'),

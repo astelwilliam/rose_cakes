@@ -177,6 +177,10 @@ def daily_summary_text(today=None):
              f"🕐 Waiting for answer · മറുപടി കാത്തിരിക്കുന്നവ: {pending}",
              f"🎂 To bake today/tomorrow · ഇന്ന്/നാളെ ഉണ്ടാക്കേണ്ടവ: {to_bake.count()}",
              f"📦 Ready for pickup · എടുക്കാൻ തയ്യാർ: {ready}"]
+    from .models import CustomCakeRequest
+    custom_new = CustomCakeRequest.objects.filter(status='new').count()
+    if custom_new:
+        lines.append(f"🎨 Custom requests to answer · മറുപടി നൽകേണ്ട കസ്റ്റം കേക്കുകൾ: {custom_new}")
     for o in to_bake.order_by('pickup_date')[:10]:
         lines.append(f"   #{o.id} {o.customer_name} · {o.pickup_date:%a %d %b}")
     return "\n".join(lines)

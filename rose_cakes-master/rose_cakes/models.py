@@ -295,3 +295,55 @@ class Testimonial(models.Model):
 
     def __str__(self):
         return f"{self.name}: {self.text[:40]}"
+
+
+def _custom_photo_path(instance, filename):
+    import uuid
+    return f'custom/{uuid.uuid4().hex}.jpg'
+
+
+class CustomCakeRequest(models.Model):
+    """A customer's own design: they send photos and ask 'can you make this?'. The owner quotes on WhatsApp."""
+    OCCASIONS = [
+        ('birthday', 'Birthday · ജന്മദിനം'), ('wedding', 'Wedding / engagement · വിവാഹം'),
+        ('baby', 'Baby shower / baptism · ബേബി ഷവർ / മാമോദീസ'), ('anniversary', 'Anniversary · വാർഷികം'),
+        ('other', 'Other · മറ്റുള്ളവ'),
+    ]
+    SIZES = [
+        ('0.5', '0.5 kg (4-6 people)'), ('1', '1 kg (8-10 people)'), ('1.5', '1.5 kg (12-15 people)'),
+        ('2', '2 kg (16-20 people)'), ('more', 'More than 2 kg'), ('unsure', 'Not sure, please suggest'),
+    ]
+    STATUSES = [
+        ('new', 'New · പുതിയത്'), ('quoted', 'Price sent · വില അയച്ചു'),
+        ('declined', "Can't do · ചെയ്യാൻ കഴിയില്ല"), ('done', 'Done · കഴിഞ്ഞു'),
+    ]
+    name = models.CharField(max_length=100)
+    whatsapp = models.CharField('WhatsApp number', max_length=20)
+    occasion = models.CharField(max_length=20, choices=OCCASIONS, default='birthday')
+    pickup_date = models.DateField()
+    size = models.CharField(max_length=10, choices=SIZES, default='1')
+    flavour = models.CharField(max_length=100, blank=True)
+    cake_message = models.CharField('Message on the cake', max_length=100, blank=True)
+    budget = models.PositiveIntegerField('Budget (₹)', null=True, blank=True)
+    details = models.TextField('Anything else', blank=True, max_length=1000)
+    status = models.CharField(max_length=10, choices=STATUSES, default='new')
+    quoted_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    photos_deleted = models.BooleanField(default=False, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'custom cake request · കസ്റ്റം കേക്ക്'
+        verbose_name_plural = 'custom cake requests · കസ്റ്റം കേക്കുകൾ'
+
+    def __str__(self):
+        return f"#{self.id} {self.name} · {self.get_occasion_display().split(' · ')[0]} · {self.pickup_date:%d %b}"
+
+
+class CustomCakePhoto(models.Model):
+    request = models.ForeignKey(CustomCakeRequest, on_delete=models.CASCADE, related_name='photos')
+    image = models.ImageField(upload_to=_custom_photo_path)
+
+    def delete(self, *args, **kwargs):
+        self.image.delete(save=False)
+        return super().delete(*args, **kwargs)

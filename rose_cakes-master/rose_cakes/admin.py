@@ -195,3 +195,31 @@ from .models import Testimonial  # noqa: E402
 class TestimonialAdmin(admin.ModelAdmin):
     list_display = ('name', 'stars', 'source', 'order', 'is_published')
     list_editable = ('order', 'is_published')
+
+
+from django.utils.html import format_html  # noqa: E402
+from .models import CustomCakeRequest, CustomCakePhoto  # noqa: E402
+
+
+class CustomCakePhotoInline(admin.TabularInline):
+    model = CustomCakePhoto
+    extra = 0
+    fields = ('preview',)
+    readonly_fields = ('preview',)
+    can_delete = False
+
+    def preview(self, obj):
+        return format_html('<a href="{0}" target="_blank"><img src="{0}" style="max-height:180px;border-radius:6px"></a>', obj.image.url) if obj.image else '-'
+    preview.short_description = 'Photo · ഫോട്ടോ'
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CustomCakeRequest)
+class CustomCakeRequestAdmin(admin.ModelAdmin):
+    list_display = ('id', 'name', 'whatsapp', 'occasion', 'pickup_date', 'size', 'status', 'quoted_price', 'created_at')
+    list_filter = ('status', 'occasion')
+    search_fields = ('name', 'whatsapp', 'details')
+    readonly_fields = ('created_at', 'photos_deleted')
+    inlines = [CustomCakePhotoInline]
