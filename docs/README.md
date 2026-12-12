@@ -19,7 +19,6 @@ Status: planning baseline, 2026-12-11. The user requested a standard cake-shop r
 | [Developer handoff](HANDOFF.md) | Continuation context, safeguards and session handover template |
 | [Hands-on checklist](TASK-CHECKLIST.md) | Trackable implementation tasks and phase exit evidence |
 | [Milestones](MILESTONES.md) | Deliverables, verification gates and local commits |
-| [Claude animation handoff](CLAUDE-HANDOFF.md) | Optional visual-work boundaries and integration contract |
 
 ## How to maintain this set
 
