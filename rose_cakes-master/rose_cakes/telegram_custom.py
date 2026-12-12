@@ -55,33 +55,44 @@ def money(n):
     return f"{Decimal(str(n)).normalize():f}"
 
 
+STATUS_LINE = {
+    'new': '🆕 <b>New · reply with a price</b> · വില അറിയിക്കൂ',
+    'quoted': '💬 <b>Price sent</b> · വില അയച്ചു',
+    'declined': "❌ <b>Can't do</b> · കഴിയില്ല",
+    'done': '🎉 <b>Done</b> · കഴിഞ്ഞു',
+}
+
+
 def request_text(req):
-    lines = [f"🎨 Custom cake request #{req.id} · കസ്റ്റം കേക്ക് അഭ്യർത്ഥന",
-             f"Status · നില: {req.get_status_display()}",
-             f"Name · പേര്: {req.name}",
-             f"WhatsApp: {req.whatsapp}",
-             f"Occasion · അവസരം: {req.get_occasion_display()}",
-             f"Pickup · എടുക്കുന്ന ദിവസം: {req.pickup_date:%a %d %b}",
-             f"Size · വലിപ്പം: {req.get_size_display()}",
-             f"Flavour · രുചി: {req.flavour or '-'}",
-             f"On the cake · കേക്കിൽ എഴുതേണ്ടത്: {req.cake_message or '-'}",
-             f"Budget · ബജറ്റ്: {'₹' + str(req.budget) if req.budget else '-'}",
-             f"Notes · കുറിപ്പ്: {req.details or '-'}"]
+    e = tg.esc
+    lines = [f"🎨 <b>CUSTOM CAKE #{req.id}</b> · കസ്റ്റം കേക്ക്", tg.LINE,
+             f"👤 <b>{e(req.name)}</b> · {e(req.whatsapp)}",
+             f"📅 Pickup <b>{req.pickup_date:%a %d %b}</b> · എടുക്കൽ",
+             f"🎉 {req.get_occasion_display().split(' · ')[0]} · {req.get_size_display()}"]
+    if req.flavour:
+        lines.append(f"🍫 {e(req.flavour)}")
+    if req.cake_message:
+        lines.append(f"✍️ “{e(req.cake_message)}”")
+    if req.details:
+        lines.append(f"💭 {e(req.details)}")
+    if req.budget:
+        lines.append(f"💰 Budget ₹{req.budget}")
     if req.quoted_price is not None:
-        lines.append(f"Your price · നിങ്ങളുടെ വില: ₹{money(req.quoted_price)}")
+        lines.append(f"🏷️ <b>Your price ₹{money(req.quoted_price)}</b>")
+    lines += [tg.LINE, STATUS_LINE.get(req.status, '')]
     return '\n'.join(lines)
 
 
 def request_buttons(req):
     rows = []
     hello = wa(req, f"Hi {req.name}, this is Rose Cakes about your custom cake request #{req.id}.")
-    if hello:
-        rows.append([{'text': '💬 WhatsApp', 'url': hello}])
     if req.status in ('new', 'quoted'):
-        rows.append([{'text': '✅ Can do · quote price · വില പറയുക', 'callback_data': f'cq:{req.id}'}])
-        rows.append([{'text': "❌ Can't do · കഴിയില്ല", 'callback_data': f'cno:{req.id}'}])
+        rows.append([{'text': '✅ Quote price · വില', 'callback_data': f'cq:{req.id}'},
+                     {'text': "❌ Can't do · കഴിയില്ല", 'callback_data': f'cno:{req.id}'}])
     if req.status == 'quoted':
         rows.append([{'text': '🎂 Done · കഴിഞ്ഞു', 'callback_data': f'cdone:{req.id}'}])
+    if hello:
+        rows.append([{'text': '💬 WhatsApp', 'url': hello}])
     return {'inline_keyboard': rows}
 
 

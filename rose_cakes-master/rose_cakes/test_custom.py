@@ -107,7 +107,7 @@ class CustomCakeTests(TestCase):
             tc.send_custom_request_alert(req)
         self.assertEqual(up.call_args[0][0], 'sendMediaGroup')
         payload = call.call_args[0][1]
-        self.assertIn('Custom cake request #', payload['text'])
+        self.assertIn('CUSTOM CAKE #', payload['text'])
         datas = [b.get('callback_data') for row in payload['reply_markup']['inline_keyboard'] for b in row]
         self.assertIn(f'cq:{req.id}', datas)
         self.assertIn(f'cno:{req.id}', datas)
@@ -155,7 +155,7 @@ class CustomCakeTests(TestCase):
     def test_summary_counts_new(self):
         self.make()
         from .telegram_alerts import daily_summary_text
-        self.assertIn('Custom requests to answer', daily_summary_text())
+        self.assertIn('Custom to answer', daily_summary_text())
 
     def test_purge_after_60_days(self):
         req = self.make()

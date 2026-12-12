@@ -144,5 +144,5 @@ class OrderTextDiscountTests(TestCase):
         so = SpecialOffer.objects.create(title='Christmas sale', description='x', discount_percentage=5, valid_from=now, valid_until=now + timedelta(days=5))
         o = make_order(); o.coupon = c; o.special_offer = so; o.discount_amount = Decimal('50'); o.save()
         t = tg.order_text(o)
-        for bit in ('Coupon · കൂപ്പൺ: XMAS10 (10%)', 'Offer · ഓഫർ: Christmas sale', 'Discount · കിഴിവ്: −₹50', 'കിഴിവിന് മുമ്പ്'):
+        for bit in ('Coupon XMAS10 (10%) · കൂപ്പൺ', '🎁 Christmas sale · ഓഫർ', 'Discount −₹50 · കിഴിവ്', 'Price ₹'):
             self.assertIn(bit, t)
