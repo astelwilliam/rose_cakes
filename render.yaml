@@ -6,7 +6,7 @@ services:
     plan: free
     region: singapore
     rootDir: rose_cakes-master
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    buildCommand: pip install -r requirements-rebuild.txt && python manage.py collectstatic --noinput
     startCommand: python manage.py migrate --noinput && gunicorn cake_store.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
     healthCheckPath: /healthz/
     envVars:
