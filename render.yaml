@@ -1,0 +1,34 @@
+# Render blueprint: free web service. Database = Neon, photos = Cloudinary (see docs/DEPLOY-FREE.md).
+services:
+  - type: web
+    name: rose-cakes
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: rose_cakes-master
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn cake_store.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DJANGO_SETTINGS_MODULE
+        value: cake_store.settings_prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: HOOK_SECRET
+        generateValue: true
+      - key: SITE_DOMAIN
+        sync: false
+      - key: DJANGO_ADMIN_PATH
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

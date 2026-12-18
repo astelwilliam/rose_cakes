@@ -17,9 +17,11 @@ SITE_DOMAIN = os.environ.get('SITE_DOMAIN', '').strip()
 if not SITE_DOMAIN:
     raise ImproperlyConfigured('Set SITE_DOMAIN, e.g. rosecakes.in')
 ALLOWED_HOSTS = [SITE_DOMAIN, f'www.{SITE_DOMAIN}']
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
 CSRF_TRUSTED_ORIGINS = [f'https://{SITE_DOMAIN}', f'https://www.{SITE_DOMAIN}']
 
-# HTTPS is handled by the Caddy proxy in front of Django.
+# HTTPS is handled by the proxy in front of Django (Render, or Caddy on a VPS).
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
@@ -32,9 +34,22 @@ X_FRAME_OPTIONS = 'DENY'
 # HSTS for subdomains / browser preload list: turn on only once every subdomain is HTTPS for good.
 SILENCED_SYSTEM_CHECKS = ['security.W005', 'security.W021']
 
-# Caddy serves these folders directly.
-STATIC_ROOT = '/app/staticfiles'
-MEDIA_ROOT = '/app/media'
+# Static files: served by WhiteNoise from inside Django (works on any host).
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # noqa: F405
+MIDDLEWARE.insert(MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1,  # noqa: F405
+                  'whitenoise.middleware.WhiteNoiseMiddleware')
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
+MEDIA_ROOT = os.environ.get('MEDIA_ROOT', '/app/media')
+# Uploaded photos: Cloudinary when CLOUDINARY_URL is set (free hosts forget local files on restart).
+if os.environ.get('CLOUDINARY_URL'):
+    STORAGES['default'] = {'BACKEND': 'rose_cakes.media_storage.CakeMediaStorage'}
+elif os.environ.get('RENDER'):
+    raise ImproperlyConfigured('On Render, set CLOUDINARY_URL so uploaded photos are kept.')
+if not HOOK_SECRET or len(HOOK_SECRET) < 24:  # noqa: F405
+    raise ImproperlyConfigured('Set HOOK_SECRET (24+ random characters) for the Telegram webhook and daily job.')
 
 LOGGING = {
     'version': 1,

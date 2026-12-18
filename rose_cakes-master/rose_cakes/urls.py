@@ -1,10 +1,13 @@
 from django.urls import path
 from django.templatetags.static import static
 from django.views.generic import RedirectView
-from . import views, storefront, classes, seo, custom
+from . import views, storefront, classes, seo, custom, hosting
 
 urlpatterns = [
     path('', storefront.homepage, name='homepage'),
+    path('hooks/telegram/', hosting.telegram_webhook, name='telegram_webhook'),
+    path('hooks/daily/', hosting.daily_task, name='daily_task'),
+    path('healthz/', hosting.ping, name='ping'),
     path('robots.txt', seo.robots_txt, name='robots'),
     path('sitemap.xml', seo.sitemap_xml, name='sitemap'),
     path('favicon.ico', RedirectView.as_view(url=static('images/rose-icon.svg'), permanent=True)),
