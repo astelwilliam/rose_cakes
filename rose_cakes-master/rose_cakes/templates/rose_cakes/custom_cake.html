@@ -16,7 +16,7 @@
 <div class="custom-grid">
 {% for field in form %}{% if field.name != 'photos' and field.name != 'website' %}
 <div class="field{% if field.name == 'details' %} wide{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-{% if field.name == 'pickup_date' %}<small>At least {{ min_days }} days from today, so we have time to plan your design.</small>{% endif %}
+{% if field.name == 'pincode' %}<small>We take orders from within about 45 minutes of Fort Kochi.</small>{% endif %}{% if field.name == 'pickup_date' %}<small>At least {{ min_days }} days from today, so we have time to plan your design.</small>{% endif %}
 {% if field.errors %}<p class="notice error">{{ field.errors|join:' ' }}</p>{% endif %}</div>
 {% endif %}{% endfor %}
 </div>

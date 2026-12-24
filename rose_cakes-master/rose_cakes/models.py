@@ -121,6 +121,7 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=100)
     customer_email = models.EmailField()
     whatsapp_number = models.CharField(max_length=20, blank=True, null=True)
+    pincode = models.CharField(max_length=6, blank=True, default='')
     pickup_date = models.DateField(default=timezone.now)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
@@ -166,6 +167,10 @@ class SiteSettings(models.Model):
     # Contact Information
     phone = models.CharField(max_length=20, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
+
+    # One baker, so a limit per pickup day (see capacity.py)
+    max_cakes_per_day = models.PositiveSmallIntegerField('Most cakes per day', default=3, validators=[MinValueValidator(1)],
+        help_text='The website stops taking orders for a pickup day when it has this many cakes.')
 
     # Store Description
     store_description = models.TextField(blank=True, null=True, help_text="Store description")
@@ -319,6 +324,7 @@ class CustomCakeRequest(models.Model):
     ]
     name = models.CharField(max_length=100)
     whatsapp = models.CharField('WhatsApp number', max_length=20)
+    pincode = models.CharField('Your pincode', max_length=6, blank=True, default='')
     occasion = models.CharField(max_length=20, choices=OCCASIONS, default='birthday')
     pickup_date = models.DateField()
     size = models.CharField(max_length=10, choices=SIZES, default='1')

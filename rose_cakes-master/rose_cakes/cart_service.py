@@ -14,7 +14,9 @@ QUOTE_SALT = 'rose-cakes.variant-quote'
 
 
 def variant_label(variant):
-    return f'{variant.weight} kg / {variant.flavour or "Flavour not specified"} / {variant.get_egg_option_display()}'
+    # Leave out what is not filled in, so customers never read "Not specified".
+    egg = '' if variant.egg_option == 'unspecified' else variant.get_egg_option_display()
+    return ' / '.join(x for x in (f'{variant.weight} kg', variant.flavour, egg) if x)
 
 
 def snapshot(variant):

@@ -125,7 +125,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
     search_fields = ('site_name', 'email')
     fieldsets = (
         ('Basic Information', {
-            'fields': ('site_name', 'logo', 'hero_image')
+            'fields': ('site_name', 'logo', 'hero_image', 'max_cakes_per_day')
         }),
         ('About Section Images', {
             'fields': ('about_image_1', 'about_image_2', 'about_image_3', 'about_image_4')

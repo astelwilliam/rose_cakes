@@ -25,7 +25,7 @@ def jpg(name='a.jpg', size=(800, 600)):
 
 
 def form_data(**kw):
-    d = {'occasion': 'birthday', 'pickup_date': (timezone.localdate() + timedelta(days=5)).isoformat(),
+    d = {'pincode': '682001', 'occasion': 'birthday', 'pickup_date': (timezone.localdate() + timedelta(days=5)).isoformat(),
          'size': '1', 'flavour': 'Chocolate', 'cake_message': 'Happy 5th Ammu', 'budget': '1500',
          'details': 'Pink and gold', 'name': 'Anu', 'whatsapp': '98765 43210', 'website': ''}
     d.update(kw)

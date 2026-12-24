@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from . import telegram_admin as tga
 from . import telegram_voice as tgv
-from .models import Cake, CakeVariant, Coupon, Order, SpecialOffer
+from .models import Cake, CakeVariant, Coupon, CustomCakeRequest, Order, OrderItem, SpecialOffer
 
 OWNER = 111
 VOICE = {'chat': {'id': OWNER}, 'voice': {'file_id': 'v', 'mime_type': 'audio/ogg'}}
@@ -57,7 +57,86 @@ class VoiceTests(TestCase):
         o.refresh_from_db(); self.assertEqual(o.status, 'confirmed')
         call.reset_mock()
         self.speak({'action': 'today'})
-        self.assertTrue(any(f'#{o.id}' in t for t in self.texts(call)))
+        rows = call.call_args.args[1]['reply_markup']['inline_keyboard']
+        self.assertIn(f'#{o.id}', rows[0][0]['text'])
+
+    def test_orders_of_one_day(self, call, dl):
+        day = timezone.localdate() + timedelta(days=1)
+        for name, when, status in (('Ann', day, 'confirmed'), ('Later', day + timedelta(days=1), 'pending'), ('No', day, 'cancelled')):
+            o = Order.objects.create(customer_name=name, customer_email='a@x.test', total_amount=500, pickup_date=when, status=status)
+            OrderItem.objects.create(order=o, cake=self.cake, quantity=2, price=380, product_name='Plum cake')
+        self.speak({'heard': 'naale <order>', 'action': 'orders', 'date_from': day.isoformat(), 'date_to': day.isoformat()})
+        self.assertEqual(len(self.texts(call)), 1)
+        text = self.texts(call)[0]
+        self.assertIn('Tomorrow', text); self.assertIn('<b>Ann</b> · 2 × Plum cake', text)
+        self.assertIn('naale &lt;order&gt;', text); self.assertIn('2 of 3 cakes', text)
+        self.assertNotIn('Later', text); self.assertNotIn('<b>No</b>', text)
+        opened = call.call_args.args[1]['reply_markup']['inline_keyboard'][0][0]['callback_data']
+        self.assertLessEqual(len(opened), 64)
+        call.reset_mock()
+        self.assertIn('#', tga.handle_callback(cb(opened)))
+        self.assertIn('Ann', call.call_args.args[1]['text'])
+
+    def test_week_bake_all_and_bad_dates(self, call, dl):
+        today = timezone.localdate()
+        self.speak({'action': 'orders', 'date_from': today.isoformat(), 'date_to': (today + timedelta(days=6)).isoformat()})
+        self.speak({'action': 'bake'}); self.speak({'action': 'all'}); self.speak({'action': 'custom'})
+        self.assertIn('What to bake', ' '.join(self.texts(call)))
+        self.assertIn('All open orders', ' '.join(self.texts(call)))
+        for bad in ({}, {'date_from': 'Sunday'}, {'date_from': '2026-12-30', 'date_to': '2026-12-01'}, {'date_from': '2020-01-01', 'date_to': '2030-01-01'}):
+            call.reset_mock(); self.speak({'action': 'orders', **bad})
+            self.assertIn("didn't get that", self.texts(call)[0])
+
+    def yes(self):
+        return tgv.handle_callback(cb('vyes:0'))
+
+    def new_order(self, name='Anu Thomas', days=2, status='pending'):
+        return Order.objects.create(customer_name=name, customer_email='a@x.test', total_amount=500, status=status,
+                                    pickup_date=timezone.localdate() + timedelta(days=days))
+
+    def test_move_order_needs_yes_and_warns_when_full(self, call, dl):
+        o, busy = self.new_order(), self.new_order('Busy', 5, 'confirmed')
+        OrderItem.objects.create(order=o, cake=self.cake, quantity=1, price=1)
+        OrderItem.objects.create(order=busy, cake=self.cake, quantity=3, price=1)
+        old, day = o.pickup_date, timezone.localdate() + timedelta(days=5)
+        self.speak({'action': 'move', 'order_id': o.id, 'date_from': day.isoformat()})
+        self.assertIn('3 of 3 cakes already booked', self.texts(call)[-1]); self.assertIn('Too many', self.texts(call)[-1])
+        o.refresh_from_db(); self.assertEqual(o.pickup_date, old)
+        self.assertEqual(self.yes(), 'Done ✅')
+        o.refresh_from_db(); self.assertEqual(o.pickup_date, day)
+        for bad in ('2020-01-01', None, 'Monday'):
+            self.speak({'action': 'move', 'order_id': o.id, 'date_from': bad}); self.assertNotIn(str(OWNER), tga.STATE)
+
+    def test_order_by_customer_name(self, call, dl):
+        o = self.new_order(); self.new_order('Anu Old', status='cancelled')
+        self.speak({'action': 'accept', 'order_id': None, 'customer': 'anu'})
+        self.assertIn(f'Order #{o.id} (Anu Thomas', self.texts(call)[-1]); self.yes()
+        o.refresh_from_db(); self.assertEqual(o.status, 'confirmed')
+        self.new_order('Anu Joseph'); call.reset_mock()
+        self.speak({'action': 'reject', 'customer': 'Anu'})
+        self.assertIn('2 open orders', self.texts(call)[0]); self.assertNotIn(str(OWNER), tga.STATE)
+        call.reset_mock(); self.speak({'action': 'accept', 'customer': 'Nobody'})
+        self.assertIn('0 open orders', self.texts(call)[0]); self.assertNotIn(str(OWNER), tga.STATE)
+
+    def test_custom_cake_by_voice(self, call, dl):
+        make = lambda: CustomCakeRequest.objects.create(name='C', whatsapp='9847012345', pickup_date=timezone.localdate() + timedelta(days=4))
+        r = make()
+        self.speak({'action': 'quote', 'custom_id': r.id, 'price': 1500})
+        r.refresh_from_db(); self.assertIsNone(r.quoted_price)
+        self.yes(); r.refresh_from_db()
+        self.assertEqual((r.status, r.quoted_price), ('quoted', Decimal('1500')))
+        self.assertNotIn(str(OWNER), tga.STATE)
+        self.speak({'action': 'custom_done', 'custom_id': r.id}); self.yes(); r.refresh_from_db(); self.assertEqual(r.status, 'done')
+        r2 = make(); self.speak({'action': 'custom_no', 'custom_id': r2.id}); self.yes(); r2.refresh_from_db(); self.assertEqual(r2.status, 'declined')
+        self.speak({'action': 'quote', 'custom_id': r2.id, 'price': 100}); self.assertNotIn(str(OWNER), tga.STATE)
+
+    def test_daily_limit_and_stop_coupon(self, call, dl):
+        from .capacity import daily_limit
+        self.speak({'action': 'limit', 'number': 2}); self.assertEqual(daily_limit(), 3)
+        self.yes(); self.assertEqual(daily_limit(), 2)
+        self.speak({'action': 'limit', 'number': 0}); self.assertNotIn(str(OWNER), tga.STATE)
+        c = Coupon.objects.create(code='XMAS10', discount_percentage=10, valid_from=timezone.now(), valid_until=timezone.now() + timedelta(days=2))
+        self.speak({'action': 'coupon_stop', 'code': 'xmas 10'}); self.yes(); c.refresh_from_db(); self.assertFalse(c.active)
 
     def test_offer_and_coupon(self, call, dl):
         self.speak({'action': 'offer_start', 'title': 'Plum week', 'percent': 10, 'days': 7, 'cake_ids': [self.cake.id]})
@@ -92,3 +171,5 @@ class RetryTests(TestCase):
         ok.__exit__ = lambda *a: False
         self.assertEqual(tgv.understand(b'x')['action'], 'today')
         self.assertEqual(urlopen.call_count, 2)
+        # The second try goes to the backup model, not the busy one.
+        self.assertNotEqual(urlopen.call_args_list[0].args[0].full_url, urlopen.call_args_list[1].args[0].full_url)

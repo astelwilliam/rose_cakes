@@ -20,6 +20,8 @@ from django.db import transaction
 from django.urls import reverse
 from django.template.loader import render_to_string
 from difflib import SequenceMatcher
+from .capacity import check_day, daily_limit, free_days
+from .zone import AREAS, check_pincode
 from .cart_service import CART_KEY, read_cart, discount_summary, visible_products
 # import razorpay # Removed Razorpay
 # import stripe    # Uncomment when installing stripe
@@ -158,7 +160,18 @@ def checkout(request):
     applied_offer = summary['applied_offer']
     coupon = summary['coupon']
 
+    cakes = sum(item['quantity'] for item in cart_items)
+    limit = daily_limit()
+    if cakes > limit:
+        messages.error(request, f'Every cake is baked by one person, so we can make at most {limit} cakes a day. '
+                                f'Please keep up to {limit} cakes in one order, or message us on WhatsApp.')
+        return redirect('cart')
+
+    form_error = date_error = ''
     if request.method == 'POST':
+        # Outside our area: no order. Show the page again with what they typed.
+        pincode, form_error = check_pincode(request.POST.get('pincode'))
+    if request.method == 'POST' and not form_error:
         customer_name = request.POST.get('name')
         customer_email = request.POST.get('email')
         whatsapp_number = request.POST.get('whatsapp_number')
@@ -176,55 +189,69 @@ def checkout(request):
             messages.error(request, 'Cakes are home-made to order: please choose a pickup date at least 24 hours from now.')
             return redirect('checkout')
 
-        if coupon:
-            coupon.used_count += 1
-            coupon.save(update_fields=['used_count'])
+        # Lock while checking, so two customers cannot both take the last place.
+        with transaction.atomic():
+            SiteSettings.objects.select_for_update().order_by('pk').first()
+            date_error = check_day(pickup_date, cakes, earliest_pickup_date())
+            if not date_error:
+                if coupon:
+                    coupon.used_count += 1
+                    coupon.save(update_fields=['used_count'])
 
-        order = Order.objects.create(
-            customer_name=customer_name,
-            customer_email=customer_email,
-            whatsapp_number=whatsapp_number,
-            pickup_date=pickup_date,
-            total_amount=final_total,
-            user=request.user if request.user.is_authenticated else None,
-            coupon=coupon,
-            special_offer=applied_offer,
-            discount_amount=summary['discount_amount'],
-            status='pending' # Await admin acceptance
-        )
+                order = Order.objects.create(
+                    customer_name=customer_name,
+                    customer_email=customer_email,
+                    whatsapp_number=whatsapp_number,
+                    pincode=pincode,
+                    pickup_date=pickup_date,
+                    total_amount=final_total,
+                    user=request.user if request.user.is_authenticated else None,
+                    coupon=coupon,
+                    special_offer=applied_offer,
+                    discount_amount=summary['discount_amount'],
+                    status='pending' # Await admin acceptance
+                )
 
-        for item in cart_items:
-            OrderItem.objects.create(
-                order=order,
-                cake=item['cake'],
-                variant=item['variant'],
-                quantity=item['quantity'],
-                price=item['price'],
-                product_name=item['name'],
-                variant_description=item['options'],
-                cake_message=item['message'],
-            )
+                for item in cart_items:
+                    OrderItem.objects.create(
+                        order=order,
+                        cake=item['cake'],
+                        variant=item['variant'],
+                        quantity=item['quantity'],
+                        price=item['price'],
+                        product_name=item['name'],
+                        variant_description=item['options'],
+                        cake_message=item['message'],
+                    )
 
-        # Notify admin of new order
-        try:
-            notify_admin_new_order(order)
-        except Exception:
-            pass
-        transaction.on_commit(lambda: send_new_order_alert(order))
+        if not date_error:
+            # Notify admin of new order
+            try:
+                notify_admin_new_order(order)
+            except Exception:
+                pass
+            transaction.on_commit(lambda: send_new_order_alert(order))
 
-        # Guest access is granted only through this server-controlled session.
-        if order.user_id is None:
-            request.session['guest_order_ids'] = (request.session.get('guest_order_ids', []) + [order.id])[-50:]
+            # Guest access is granted only through this server-controlled session.
+            if order.user_id is None:
+                request.session['guest_order_ids'] = (request.session.get('guest_order_ids', []) + [order.id])[-50:]
 
-        # Clear cart
-        request.session['cart'] = {}
-        request.session[CART_KEY] = {}
-        request.session.pop('coupon_code', None)
+            # Clear cart
+            request.session['cart'] = {}
+            request.session[CART_KEY] = {}
+            request.session.pop('coupon_code', None)
 
-        return redirect('order_confirmation', order_id=order.id)
+            return redirect('order_confirmation', order_id=order.id)
 
+    first_free, full = free_days(earliest_pickup_date(), cakes)
     return render(request, 'rose_cakes/checkout.html', {
-        'earliest_pickup': earliest_pickup_date(),
+        'earliest_pickup': first_free or earliest_pickup_date(),
+        'full_days': full,
+        'limit': limit,
+        'date_error': date_error,
+        'areas': AREAS,
+        'pincode_error': form_error,
+        'typed': request.POST,
         'cart_items': cart_items,
         'total': total,
         'final_total': final_total,

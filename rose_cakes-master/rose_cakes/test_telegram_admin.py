@@ -42,7 +42,8 @@ class TelegramAdminTests(TestCase):
         o = Order.objects.create(customer_name='Ann', customer_email='a@x.test', total_amount=500,
                                  pickup_date=timezone.localdate() + timedelta(days=1))
         tga.handle_message(msg(tga.B_TODAY))
-        self.assertTrue(any(f'#{o.id}' in t for t in self.sent(call)))
+        rows = call.call_args.args[1]['reply_markup']['inline_keyboard']
+        self.assertIn(f'#{o.id}', rows[0][0]['text'])
         call.reset_mock()
         tga.handle_message(msg(tga.B_FIND)); tga.handle_message(msg(str(o.id)))
         self.assertTrue(any('Ann' in t for t in self.sent(call)))

@@ -9,10 +9,12 @@ from django.db.models import Min
 from django.utils import timezone
 
 from . import telegram_alerts as tg
+from . import telegram_orders
 from .models import BakingClass, Cake, Category, CakeVariant, ClassEnquiry, ClassMedia, Coupon, Order, SpecialOffer
 
 B_TODAY = '📋 Today & tomorrow · ഇന്ന്/നാളെ'
 B_WAITING = '⏳ Waiting · കാത്തിരിക്കുന്നവ'
+B_BAKE = '🧁 What to bake · ഉണ്ടാക്കാൻ'
 B_FIND = '🔎 Find order · ഓർഡർ തിരയുക'
 B_CAKES = '🎂 Cakes · കേക്കുകൾ'
 B_ADD = '➕ Add cake · കേക്ക് ചേർക്കുക'
@@ -22,7 +24,7 @@ B_CLASSES = '👩‍🍳 Classes · ക്ലാസുകൾ'
 B_CANCEL = '✖️ Cancel · റദ്ദാക്കുക'
 B_CUSTOM = '🎨 Custom cakes · കസ്റ്റം കേക്കുകൾ'
 
-MENU = {'keyboard': [[B_TODAY, B_WAITING], [B_FIND, B_CAKES], [B_ADD, B_OFFERS], [B_COUPONS, B_CLASSES], [B_CUSTOM]], 'resize_keyboard': True, 'is_persistent': True}
+MENU = {'keyboard': [[B_WAITING, B_TODAY], [B_BAKE, B_FIND], [B_CAKES, B_ADD], [B_OFFERS, B_COUPONS], [B_CLASSES, B_CUSTOM]], 'resize_keyboard': True, 'is_persistent': True}
 CANCEL_KB = {'keyboard': [[B_CANCEL]], 'resize_keyboard': True}
 
 # chat_id -> {'step': ..., ...}; one owner, one bot process, so memory is enough
@@ -52,25 +54,12 @@ def send_order(chat, order):
     say(chat, tg.order_text(order), tg.buttons_for(order))
 
 
-def send_orders(chat, qs, empty):
-    orders = list(qs[:10])
-    if not orders:
-        say(chat, empty, MENU)
-        return
-    for o in orders:
-        send_order(chat, o)
-
-
 def today_orders(chat):
-    today = timezone.localdate()
-    qs = (Order.objects.exclude(status__in=['cancelled', 'picked_up'])
-          .filter(pickup_date__lte=today + timedelta(days=1)).order_by('pickup_date', 'id'))
-    send_orders(chat, qs, 'No orders for today or tomorrow. · ഇന്നും നാളെയും ഓർഡറുകൾ ഇല്ല.')
+    telegram_orders.send(chat, telegram_orders.list_message('t'))
 
 
 def waiting_orders(chat):
-    send_orders(chat, Order.objects.filter(status='pending').order_by('created_at'),
-                'No orders waiting. · കാത്തിരിക്കുന്ന ഓർഡറുകൾ ഇല്ല.')
+    telegram_orders.send(chat, telegram_orders.list_message('w'))
 
 
 def find_order(chat, text):
@@ -170,6 +159,8 @@ def handle_callback(cb):
     from . import telegram_custom
     if data.split(':', 1)[0] in telegram_custom.CALLBACKS:
         return telegram_custom.handle_callback(cb, STATE)
+    if data.split(':', 1)[0] in telegram_orders.CALLBACKS:
+        return telegram_orders.handle_callback(cb)
     if data.split(':', 1)[0] in ('catpick', 'setcat', 'catnew'):
         return category_callback(cb)
     if data.split(':', 1)[0] in STEP2_CALLBACKS:
@@ -229,6 +220,8 @@ def handle_message(msg):
         STATE.pop(key, None); today_orders(chat); return True
     if text == B_WAITING:
         STATE.pop(key, None); waiting_orders(chat); return True
+    if text == B_BAKE:
+        STATE.pop(key, None); telegram_orders.send(chat, telegram_orders.bake_message()); return True
     if text == B_CAKES:
         STATE.pop(key, None); cake_list(chat); return True
     if text == B_FIND:

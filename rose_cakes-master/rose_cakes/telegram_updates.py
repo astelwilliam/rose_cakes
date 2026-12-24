@@ -1,6 +1,7 @@
 """Telegram updates: shared by the polling bot (local) and the webhook (live site)."""
 from rose_cakes import telegram_admin as tga
 from rose_cakes import telegram_alerts as tg
+from rose_cakes import telegram_orders
 from rose_cakes import telegram_voice as tgv
 
 
@@ -26,9 +27,13 @@ def handle_update(update):
             order = cb.get('_order')
             msg = cb.get('message') or {}
             if order and msg:
+                buttons = tg.buttons_for(order)
+                back = telegram_orders.back_row(msg)
+                if back:
+                    buttons['inline_keyboard'].append(back)
                 tg.call('editMessageText', {'chat_id': msg['chat']['id'], 'message_id': msg['message_id'],
                                             'text': f"{tg.order_text(order)}\n\n{reply}",
-                                            'reply_markup': tg.buttons_for(order)})
+                                            'reply_markup': buttons})
             return
         message = update.get('message') or {}
         text = message.get('text', '')

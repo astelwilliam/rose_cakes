@@ -11,6 +11,8 @@ from django.utils import timezone
 
 from . import telegram_alerts as tg
 from .models import CustomCakeRequest
+from .capacity import booked, daily_limit
+from .zone import place
 
 CALLBACKS = ('cq', 'cno', 'cdone')
 
@@ -69,6 +71,8 @@ def request_text(req):
              f"👤 <b>{e(req.name)}</b> · {e(req.whatsapp)}",
              f"📅 Pickup <b>{req.pickup_date:%a %d %b}</b> · എടുക്കൽ",
              f"🎉 {req.get_occasion_display().split(' · ')[0]} · {req.get_size_display()}"]
+    if req.pincode:
+        lines.insert(3, f"📍 {e(place(req.pincode))}")
     if req.flavour:
         lines.append(f"🍫 {e(req.flavour)}")
     if req.cake_message:
@@ -79,6 +83,9 @@ def request_text(req):
         lines.append(f"💰 Budget ₹{req.budget}")
     if req.quoted_price is not None:
         lines.append(f"🏷️ <b>Your price ₹{money(req.quoted_price)}</b>")
+    if req.status == 'new':
+        n = booked(req.pickup_date, req.pickup_date).get(req.pickup_date, 0)
+        lines.append(f"🧁 That day: <b>{n} of {daily_limit()}</b> cakes already booked · ബുക്ക് ചെയ്തത്")
     lines += [tg.LINE, STATUS_LINE.get(req.status, '')]
     return '\n'.join(lines)
 

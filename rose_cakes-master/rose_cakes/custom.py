@@ -12,8 +12,10 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from PIL import Image, ImageOps
 
+from .capacity import check_day
 from .login_guard import client_ip
 from .models import CustomCakePhoto, CustomCakeRequest
+from .zone import AREAS, check_pincode
 
 MAX_PHOTOS = 3
 MAX_PHOTO_MB = 8
@@ -49,12 +51,13 @@ class CustomCakeForm(forms.ModelForm):
 
     class Meta:
         model = CustomCakeRequest
-        fields = ['occasion', 'pickup_date', 'size', 'flavour', 'cake_message', 'budget', 'details', 'name', 'whatsapp']
+        fields = ['pincode', 'occasion', 'pickup_date', 'size', 'flavour', 'cake_message', 'budget', 'details', 'name', 'whatsapp']
         labels = {'occasion': 'Occasion', 'pickup_date': 'Pickup date', 'size': 'Size',
                   'flavour': 'Flavour (optional)', 'cake_message': 'Message on the cake (optional)',
                   'budget': 'Your budget in ₹ (optional)', 'details': 'Anything else? (optional)',
                   'name': 'Your name', 'whatsapp': 'WhatsApp number'}
-        widgets = {'pickup_date': forms.DateInput(attrs={'type': 'date'}),
+        widgets = {'pincode': forms.TextInput(attrs={'inputmode': 'numeric', 'autocomplete': 'postal-code', 'placeholder': '682001'}),
+                   'pickup_date': forms.DateInput(attrs={'type': 'date'}),
                    'details': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Colours, theme, changes to the photo…'}),
                    'flavour': forms.TextInput(attrs={'placeholder': 'Chocolate, butterscotch, vanilla…'}),
                    'whatsapp': forms.TextInput(attrs={'inputmode': 'tel', 'autocomplete': 'tel', 'placeholder': '98765 43210'}),
@@ -63,6 +66,7 @@ class CustomCakeForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.earliest = timezone.localdate() + timedelta(days=MIN_DAYS_AHEAD)
+        self.fields['pincode'].required = True
         self.fields['pickup_date'].widget.attrs['min'] = self.earliest.isoformat()
         self.fields['occasion'].choices = [(k, v.split(' · ')[0]) for k, v in CustomCakeRequest.OCCASIONS]
 
@@ -73,7 +77,16 @@ class CustomCakeForm(forms.ModelForm):
                 f"Custom cakes need at least {MIN_DAYS_AHEAD} days. The earliest pickup is {self.earliest:%a %d %b}.")
         if d > timezone.localdate() + timedelta(days=180):
             raise forms.ValidationError('Please choose a date within the next 6 months.')
+        full = check_day(d, 1, self.earliest)
+        if full:
+            raise forms.ValidationError(full)
         return d
+
+    def clean_pincode(self):
+        pin, error = check_pincode(self.cleaned_data['pincode'])
+        if error:
+            raise forms.ValidationError(error)
+        return pin
 
     def clean_whatsapp(self):
         digits = re.sub(r'\D', '', self.cleaned_data['whatsapp'])
@@ -125,4 +138,4 @@ def custom_cake(request):
             return render(request, 'rose_cakes/custom_cake_sent.html', {'req': req})
     else:
         form = CustomCakeForm()
-    return render(request, 'rose_cakes/custom_cake.html', {'form': form, 'min_days': MIN_DAYS_AHEAD, 'max_photos': MAX_PHOTOS})
+    return render(request, 'rose_cakes/custom_cake.html', {'form': form, 'min_days': MIN_DAYS_AHEAD, 'max_photos': MAX_PHOTOS, 'areas': AREAS})

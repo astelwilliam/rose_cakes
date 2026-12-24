@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from .models import Order
+from .zone import place
 
 API = 'https://api.telegram.org/bot{token}/{method}'
 
@@ -74,7 +75,10 @@ STATUS_LINE = {
 def order_text(order):
     lines = [f"🎂 <b>NEW ORDER #{order.id}</b> · പുതിയ ഓർഡർ", LINE,
              f"👤 <b>{esc(order.customer_name)}</b> · {esc(order.whatsapp_number or '-')}",
-             f"📅 Pickup <b>{order.pickup_date:%a %d %b}</b> · എടുക്കൽ", LINE]
+             f"📅 Pickup <b>{order.pickup_date:%a %d %b}</b> · എടുക്കൽ"]
+    if order.pincode:
+        lines.append(f"📍 {esc(place(order.pincode))}")
+    lines.append(LINE)
     for item in order.items.all():
         name = item.product_name or item.cake.name
         extra = f" · {esc(item.variant_description)}" if item.variant_description else ''

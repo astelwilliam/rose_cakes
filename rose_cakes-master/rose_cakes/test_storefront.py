@@ -193,7 +193,7 @@ class StorefrontTests(TestCase):
     @patch('rose_cakes.views.notify_admin_new_order')
     def test_checkout_preserves_variant_price_options_and_message(self, notify):
         self.add(quantity=2, message='Happy birthday')
-        response = self.client.post(reverse('checkout'), {'name': 'Test Guest', 'email': 'guest@example.test', 'whatsapp_number': '9847012345', 'pickup_date': (timezone.localdate()+timedelta(days=3)).isoformat()})
+        response = self.client.post(reverse('checkout'), {'name': 'Test Guest', 'email': 'guest@example.test', 'whatsapp_number': '9847012345', 'pincode': '682001', 'pickup_date': (timezone.localdate()+timedelta(days=3)).isoformat()})
         order = Order.objects.get()
         item = order.items.get()
         self.assertEqual(order.total_amount, Decimal('500.50'))
