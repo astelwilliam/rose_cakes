@@ -44,7 +44,10 @@ STORAGES = {
 }
 MEDIA_ROOT = os.environ.get('MEDIA_ROOT', '/app/media')
 # Uploaded photos: Cloudinary when CLOUDINARY_URL is set (free hosts forget local files on restart).
-if os.environ.get('CLOUDINARY_URL'):
+# Cloudinary's copy button includes "CLOUDINARY_URL=" in the text; accept the value with or without it.
+_cloud = os.environ.get('CLOUDINARY_URL', '').strip().removeprefix('CLOUDINARY_URL=').strip(' "\'')
+if _cloud:
+    os.environ['CLOUDINARY_URL'] = _cloud
     STORAGES['default'] = {'BACKEND': 'rose_cakes.media_storage.CakeMediaStorage'}
 elif os.environ.get('RENDER'):
     raise ImproperlyConfigured('On Render, set CLOUDINARY_URL so uploaded photos are kept.')
