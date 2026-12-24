@@ -1,14 +1,16 @@
+import hashlib
 import json
 from unittest import mock
 
 from django.test import TestCase, override_settings
 
-SECRET = 'x' * 30
+SECRET = 'x+/=' * 8  # like Render's: has symbols Telegram refuses
+TG_SECRET = hashlib.sha256(SECRET.encode()).hexdigest()
 
 
 @override_settings(HOOK_SECRET=SECRET, TELEGRAM_BOT_TOKEN='t', TELEGRAM_CHAT_ID='42')
 class HostingTests(TestCase):
-    def post_update(self, update, key=SECRET):
+    def post_update(self, update, key=TG_SECRET):
         return self.client.post('/hooks/telegram/', json.dumps(update), content_type='application/json',
                                 HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=key)
 

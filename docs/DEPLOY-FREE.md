@@ -4,7 +4,7 @@
 - **Neon** (PostgreSQL, free): put its connection string in `DATABASE_URL`.
 - **Cloudinary** (photos, free): put its `CLOUDINARY_URL` in Render. Render's free disk is wiped on restart.
 - **Telegram**: webhook mode. Telegram posts to `/hooks/telegram/` with header
-  `X-Telegram-Bot-Api-Secret-Token: <HOOK_SECRET>`. Set it once with `setWebhook`.
+  `X-Telegram-Bot-Api-Secret-Token: <sha256 hex of HOOK_SECRET>`. Set it once with `setWebhook`.
   While a webhook is set, the local polling bot (`manage.py telegram_bot`) cannot run.
 - **cron-job.org**:
   - daily 08:00 IST: `GET /hooks/daily/` with header `X-Task-Key: <HOOK_SECRET>` (summary + 60-day photo cleanup)

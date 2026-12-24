@@ -1,4 +1,5 @@
 """Endpoints for the free host: Telegram webhook and scheduled jobs (called by cron-job.org)."""
+import hashlib
 import hmac
 import json
 
@@ -13,10 +14,18 @@ def _secret_ok(given):
     return bool(want) and hmac.compare_digest(str(given or ''), want)
 
 
+def telegram_secret():
+    """Telegram only allows letters, numbers, _ and - in its secret, so send it a hash of HOOK_SECRET."""
+    want = getattr(settings, 'HOOK_SECRET', '')
+    return hashlib.sha256(want.encode()).hexdigest() if want else ''
+
+
 @csrf_exempt
 @require_POST
 def telegram_webhook(request):
-    if not _secret_ok(request.headers.get('X-Telegram-Bot-Api-Secret-Token')):
+    want = telegram_secret()
+    given = request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+    if not want or not hmac.compare_digest(given.encode(), want.encode()):
         return HttpResponseForbidden()
     try:
         update = json.loads(request.body.decode('utf-8'))
