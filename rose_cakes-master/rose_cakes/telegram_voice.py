@@ -1,6 +1,7 @@
 """Owner voice notes (Malayalam or English) -> a command, via Gemini. Changes are always confirmed first."""
 import base64
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -22,6 +23,7 @@ BACKUP_MODEL = 'gemini-flash-latest'
 GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 
 READ_ONLY = {'orders', 'today', 'waiting', 'all', 'bake', 'custom', 'find', 'unknown'}
+SIZE_SAID = re.compile('kilo|kg|gram|half|കിലോ|കിലൊ|ഗ്രാം', re.I)
 ORDER_ACTIONS = {'accept', 'reject', 'ready', 'done'}
 CUSTOM_ACTIONS = {'quote', 'custom_no', 'custom_done'}
 OPEN = ['pending', 'confirmed', 'processing', 'ready_for_pickup']
@@ -51,7 +53,8 @@ Commands ("action"):
 - quote: tell the price of a CUSTOM cake request -> custom_id, price
 - custom_no: we cannot make a custom cake / custom_done: a custom cake is finished -> custom_id
 - limit: how many cakes a day the shop takes -> number
-- price: change a price -> variant_id, price (rupees). Pick the variant by cake and weight; if only one variant, use it.
+- price: change a price ("vila", "rate") -> cake_id, variant_id, price (rupees). Give variant_id only when she says the size
+  or the cake has just one size; otherwise leave variant_id null. Never guess a size. No new price said: price null.
 - hide / show: take a cake off the menu (sold out) or put it back -> cake_id
 - offer_start: start an offer -> title, percent, days, cake_ids (empty list = all cakes)
 - offer_stop: stop an offer -> offer_id
@@ -64,8 +67,13 @@ Malayalam number words are numbers, never names: onnaam 1, randaam 2, moonnaam 3
 ettaam 8, onpathaam 9, pathaam 10. So "anjaam number order" is order_id 5, with customer null.
 If she says "custom cake" with a number, that number is custom_id: "custom cake naalinu 2000 roopa" = quote, custom_id 4, price 2000.
 Numbers spoken in Malayalam (e.g. "naanooru" = 400, "ara kilo" = 0.5 kg) must be converted.
-If something needed is missing or you are unsure, use "unknown".
+If you are unsure what she wants, use "unknown".
+For price, hide and show, keep that action even when the cake, size or new price is missing, and leave the missing part null.
+If she says only a number, use "unknown" and put the number in "price".
 "heard" = what she said, in her own words (Malayalam script is fine).
+First listen only to the sounds and write "heard" exactly as spoken. Only then look at the cake list.
+Take a cake only if its own name is in "heard": plum = പ്ലം, carrot = കാരറ്റ്, butterscotch = ബട്ടർസ്കോച്ച്, chocolate = ചോക്ലേറ്റ്, truffle = ട്രഫിൾ.
+If you did not clearly hear a cake name, cake_id is null.
 Reply with JSON only:
 {{"heard": "...", "action": "...", "order_id": null, "customer": null, "custom_id": null, "number": null, "variant_id": null, "cake_id": null, "price": null,
   "date_from": null, "date_to": null, "title": null, "percent": null, "days": null, "cake_ids": [], "offer_id": null, "code": null}}"""
@@ -296,7 +304,46 @@ def execute(chat, cmd):
 
 # ---------- entry points ----------
 
-def handle_voice(chat, msg):
+def is_price(n):
+    return isinstance(n, (int, float)) and 0 < n <= 1000000
+
+
+def ask_missing(chat, heard_line, cmd):
+    """She named no cake, size or new price: ask for just that. True when something was asked."""
+    if not cmd.get('cake_id') and not cmd.get('variant_id'):
+        tga.say(chat, heard_line + 'Which cake? · ഏത് കേക്ക്?', None)
+        tga.cake_list(chat)
+        return True
+    if cmd['action'] != 'price':
+        return False
+    v = CakeVariant.objects.select_related('cake').filter(id=cmd.get('variant_id') or 0).first()
+    sizes = [v] if v else list(CakeVariant.objects.select_related('cake').filter(
+        cake_id=cmd.get('cake_id') or 0, cake__is_demo=False).order_by('weight'))
+    if not sizes or cmd.get('variant_id') and not v:
+        return False
+    if v and cmd.get('heard') and not SIZE_SAID.search(cmd['heard']):  # the model likes to guess a size she did not say
+        sizes = list(v.cake.variants.order_by('weight'))
+    price = cmd.get('price')
+    if len(sizes) == 1:
+        cmd['variant_id'] = sizes[0].id
+        if is_price(price):
+            return False
+        if heard_line:
+            tga.say(chat, heard_line.strip(), None)
+        tga.handle_callback({'data': f'price:{sizes[0].id}', 'message': {'chat': {'id': chat}}})  # "New price for ...?"
+        return True
+    if is_price(price):
+        tga.STATE[str(chat)] = {'step': 'voice_size', 'price': price}
+        rows = [[{'text': f"{fmt(x.weight)} kg: ₹{fmt(x.price)} → ₹{fmt(price)}", 'callback_data': f'vsize:{x.id}'}] for x in sizes]
+        rows.append([{'text': '❌ No · വേണ്ട', 'callback_data': 'vno:0'}])
+    else:
+        rows = [[{'text': f"{fmt(x.weight)} kg · ₹{fmt(x.price)}", 'callback_data': f'price:{x.id}'}] for x in sizes]
+    tga.say(chat, f"{heard_line}{sizes[0].cake.name}: which size? · ഏത് തൂക്കം?", {'inline_keyboard': rows})
+    return True
+
+
+def handle_voice(chat, msg, waiting=None):
+    """waiting = what the bot had just asked for, so she can also answer by voice."""
     key = str(chat)
     if not _key():
         tga.say(chat, 'Voice is not set up yet. Use the buttons. · വോയ്സ് ഇതുവരെ സജ്ജമല്ല, ബട്ടണുകൾ ഉപയോഗിക്കൂ.', tga.MENU)
@@ -312,7 +359,15 @@ def handle_voice(chat, msg):
         return
     heard = (cmd.get('heard') or '').strip()
     heard_line = f"🎤 “{heard}”\n\n" if heard else ''
+    step, answered = (waiting or {}).get('step'), False
+    if step in ('price', 'cq_price') and is_price(cmd.get('price')) and cmd.get('action') in ('unknown', 'price') \
+            and not cmd.get('cake_id') and not cmd.get('variant_id'):
+        cmd.update({'action': 'price', 'variant_id': waiting['variant']} if step == 'price'
+                   else {'action': 'quote', 'custom_id': waiting['req']})
+        answered = True  # cake and size are already chosen
     a = cmd.get('action')
+    if a in ('price', 'hide', 'show') and not answered and ask_missing(chat, heard_line, cmd):
+        return
     if a in ORDER_ACTIONS | {'move', 'find'} and not cmd.get('order_id') and cmd.get('customer'):
         found = orders_named(cmd['customer'])
         if len(found) == 1:
@@ -340,8 +395,10 @@ def handle_voice(chat, msg):
         tga.say(chat, heard_line + '🔎', None); tga.find_order(chat, str(cmd.get('order_id') or '')); return
     sentence = describe(cmd) if a not in READ_ONLY else None
     if not sentence:
-        tga.say(chat, heard_line + "I didn't get that. Please say it again, or use the buttons.\n"
-                                   'മനസ്സിലായില്ല. വീണ്ടും പറയൂ അല്ലെങ്കിൽ ബട്ടൺ ഉപയോഗിക്കൂ.', tga.MENU)
+        tga.say(chat, heard_line + "I didn't get that. Say it like this · മനസ്സിലായില്ല. ഇങ്ങനെ പറയൂ:\n"
+                                   '• Plum cake 1 kg 450 rupees · പ്ലം കേക്ക് ഒരു കിലോ 450 രൂപ\n'
+                                   "• Tomorrow's orders · നാളത്തെ ഓർഡർ\n"
+                                   '• Accept order 21 · ഓർഡർ 21 സ്വീകരിക്കൂ', tga.MENU)
         return
     tga.STATE[key] = {'step': 'voice_confirm', 'cmd': cmd}
     tga.say(chat, f"{heard_line}{sentence}\n\nDo this? · ഇത് ചെയ്യട്ടെ?", {'inline_keyboard': [[
@@ -350,7 +407,7 @@ def handle_voice(chat, msg):
 
 def handle_callback(cb):
     data = cb.get('data', '')
-    if not data.startswith(('vyes:', 'vno:')):
+    if not data.startswith(('vyes:', 'vno:', 'vsize:')):
         return None
     chat = cb.get('message', {}).get('chat', {}).get('id')
     if not tga.is_owner(chat):
@@ -359,11 +416,16 @@ def handle_callback(cb):
     msg = cb.get('message') or {}
     if msg.get('message_id'):
         tg.call('editMessageReplyMarkup', {'chat_id': chat, 'message_id': msg['message_id'], 'reply_markup': {'inline_keyboard': []}})
-    if state.get('step') != 'voice_confirm':
+    if state.get('step') not in ('voice_confirm', 'voice_size'):
         return 'Expired, say it again. · വീണ്ടും പറയൂ.'
     if data.startswith('vno:'):
         tga.say(chat, 'Cancelled · റദ്ദാക്കി', tga.MENU)
         return 'Cancelled'
+    if data.startswith('vsize:') != (state['step'] == 'voice_size'):  # an old button from another question
+        return 'Expired, say it again. · വീണ്ടും പറയൂ.'
+    if state['step'] == 'voice_size':  # the button showed the size with its old and new price
+        raw = data.split(':', 1)[1]
+        state['cmd'] = {'action': 'price', 'variant_id': int(raw) if raw.isdigit() else 0, 'price': state['price']}
     if describe(state['cmd']) is None:  # things changed since (e.g. order already accepted)
         tga.say(chat, 'That cannot be done now. · ഇപ്പോൾ ഇത് ചെയ്യാൻ കഴിയില്ല.', tga.MENU)
         return 'Not done'

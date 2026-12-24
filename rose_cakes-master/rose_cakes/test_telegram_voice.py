@@ -138,6 +138,61 @@ class VoiceTests(TestCase):
         c = Coupon.objects.create(code='XMAS10', discount_percentage=10, valid_from=timezone.now(), valid_until=timezone.now() + timedelta(days=2))
         self.speak({'action': 'coupon_stop', 'code': 'xmas 10'}); self.yes(); c.refresh_from_db(); self.assertFalse(c.active)
 
+    def buttons(self, call):
+        return [b['callback_data'] for c in call.call_args_list for r in (c.args[1].get('reply_markup') or {}).get('inline_keyboard', []) for b in r]
+
+    def test_price_without_size_asks_which_size(self, call, dl):
+        half = CakeVariant.objects.create(cake=self.cake, sku='P5', weight=Decimal('0.5'), price=Decimal('200'))
+        self.speak({'heard': 'plum 450', 'action': 'price', 'cake_id': self.cake.id, 'price': 450})
+        self.assertIn('which size?', self.texts(call)[-1])
+        self.assertEqual(self.buttons(call), [f'vsize:{half.id}', f'vsize:{self.v.id}', 'vno:0'])
+        self.assertIn('Expired', tgv.handle_callback(cb('vyes:0')))  # an old Yes button must not pick a size
+        self.speak({'action': 'price', 'cake_id': self.cake.id, 'price': 450})
+        self.assertEqual(tgv.handle_callback(cb(f'vsize:{self.v.id}')), 'Done ✅')
+        self.v.refresh_from_db(); half.refresh_from_db()
+        self.assertEqual((self.v.price, half.price), (Decimal('450'), Decimal('200')))
+        self.assertIn('Expired', tgv.handle_callback(cb(f'vsize:{half.id}')))  # a second tap does nothing
+        half.refresh_from_db(); self.assertEqual(half.price, Decimal('200'))
+
+    def test_price_without_amount_asks_then_takes_a_spoken_number(self, call, dl):
+        self.speak({'heard': 'change plum price', 'action': 'price', 'cake_id': self.cake.id})
+        self.assertIn('New price for Plum cake 1 kg', self.texts(call)[-1])
+        self.speak({'heard': '450', 'action': 'unknown', 'price': 450})
+        self.v.refresh_from_db(); self.assertEqual(self.v.price, Decimal('380'))  # still asks Yes or No
+        self.yes(); self.v.refresh_from_db(); self.assertEqual(self.v.price, Decimal('450'))
+
+    def test_guessed_size_is_not_trusted(self, call, dl):
+        half = CakeVariant.objects.create(cake=self.cake, sku='P5', weight=Decimal('0.5'), price=Decimal('200'))
+        self.speak({'action': 'price', 'cake_id': self.cake.id, 'variant_id': self.v.id, 'heard': 'പ്ലം കേക്ക് 450', 'price': 450})
+        self.assertIn(f'vsize:{half.id}', self.buttons(call))
+        call.reset_mock(); self.speak({'action': 'price', 'variant_id': self.v.id, 'heard': 'പ്ലം കേക്ക് ഒരു കിലോ 450', 'price': 450})
+        self.assertEqual(self.buttons(call), ['vyes:0', 'vno:0'])
+
+    def test_two_sizes_and_no_amount(self, call, dl):
+        half = CakeVariant.objects.create(cake=self.cake, sku='P5', weight=Decimal('0.5'), price=Decimal('200'))
+        self.speak({'action': 'price', 'cake_id': self.cake.id})
+        self.assertEqual(self.buttons(call), [f'price:{half.id}', f'price:{self.v.id}'])
+        tga.handle_callback(cb(f'price:{self.v.id}')); call.reset_mock()
+        self.speak({'heard': '450', 'action': 'unknown', 'price': 450})  # size already chosen: do not ask again
+        self.assertEqual(self.buttons(call), ['vyes:0', 'vno:0']); self.yes()
+        self.v.refresh_from_db(); half.refresh_from_db()
+        self.assertEqual((self.v.price, half.price), (Decimal('450'), Decimal('200')))
+
+    def test_no_cake_said_shows_the_cakes(self, call, dl):
+        for action in ('price', 'hide'):
+            call.reset_mock(); self.speak({'action': action, 'price': 450})
+            self.assertIn('Which cake?', self.texts(call)[0]); self.assertNotIn(str(OWNER), tga.STATE)
+
+    def test_number_alone_without_a_question_changes_nothing(self, call, dl):
+        self.speak({'action': 'unknown', 'price': 450})
+        self.assertIn("didn't get that", self.texts(call)[0]); self.assertNotIn(str(OWNER), tga.STATE)
+
+    def test_custom_cake_price_by_voice_after_the_button(self, call, dl):
+        r = CustomCakeRequest.objects.create(name='C', whatsapp='9847012345', pickup_date=timezone.localdate() + timedelta(days=4))
+        tga.handle_callback(cb(f'cq:{r.id}'))
+        self.speak({'heard': '1500', 'action': 'unknown', 'price': 1500}); self.yes(); r.refresh_from_db()
+        self.assertEqual(r.quoted_price, Decimal('1500'))
+
     def test_offer_and_coupon(self, call, dl):
         self.speak({'action': 'offer_start', 'title': 'Plum week', 'percent': 10, 'days': 7, 'cake_ids': [self.cake.id]})
         tgv.handle_callback(cb('vyes:0'))

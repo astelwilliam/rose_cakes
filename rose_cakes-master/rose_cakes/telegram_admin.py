@@ -208,8 +208,7 @@ def handle_message(msg):
     state = STATE.get(key)
     if msg.get('voice') or msg.get('audio'):
         from .telegram_voice import handle_voice
-        STATE.pop(key, None)
-        handle_voice(chat, msg)
+        handle_voice(chat, msg, STATE.pop(key, None))
         return True
 
     if text in (B_CANCEL, '/cancel', '/menu') or text.startswith('/start'):
