@@ -65,20 +65,44 @@ STATUS_LINE = {
 }
 
 
+SIZE_ML = {'more': '2 കിലോയിൽ കൂടുതൽ', 'unsure': 'ഉറപ്പില്ല, നിർദ്ദേശിക്കൂ'}
+
+
+def add_malayalam(req):
+    """Fill in the Malayalam of what the customer typed. False if it could not be done now (tried again next time)."""
+    need = {k: getattr(req, k) for k in ('details', 'flavour')
+            if re.search('[A-Za-z]', getattr(req, k)) and not getattr(req, k + '_ml')}
+    if not need:
+        return True
+    from . import telegram_voice as tgv
+    if not tgv._key():
+        return False
+    try:
+        got = tgv.translate(need)
+    except Exception:
+        return False
+    for k, v in got.items():
+        setattr(req, k + '_ml', v[:2000])
+    req.save(update_fields=[k + '_ml' for k in need])
+    return True
+
+
 def request_text(req):
     e = tg.esc
     lines = [f"🎨 <b>CUSTOM CAKE #{req.id}</b> · കസ്റ്റം കേക്ക്", tg.LINE,
              f"👤 <b>{e(req.name)}</b> · {e(req.whatsapp)}",
              f"📅 Pickup <b>{req.pickup_date:%a %d %b}</b> · എടുക്കൽ",
-             f"🎉 {req.get_occasion_display().split(' · ')[0]} · {req.get_size_display()}"]
+             f"🎉 {req.get_occasion_display()}",
+             f"⚖️ {SIZE_ML.get(req.size) or req.get_size_display().replace('people', 'ആൾ')}"]
     if req.pincode:
         lines.insert(3, f"📍 {e(place(req.pincode))}")
     if req.flavour:
-        lines.append(f"🍫 {e(req.flavour)}")
+        lines.append(f"🍫 <b>{e(req.flavour_ml)}</b> ({e(req.flavour)})" if req.flavour_ml else f"🍫 {e(req.flavour)}")
     if req.cake_message:
         lines.append(f"✍️ “{e(req.cake_message)}”")
     if req.details:
-        lines.append(f"💭 {e(req.details)}")
+        # Malayalam first, the customer's own words below it: a translation can be wrong.
+        lines.append(f"💭 <b>{e(req.details_ml)}</b>\n<i>“{e(req.details)}”</i>" if req.details_ml else f"💭 {e(req.details)}")
     if req.budget:
         lines.append(f"💰 Budget ₹{req.budget}")
     if req.quoted_price is not None:
@@ -124,6 +148,7 @@ def send_custom_request_alert(req):
                     item['caption'] = f"🎨 Custom cake #{req.id} · {req.name}"
                 media.append(item)
             _post_files('sendMediaGroup', {'chat_id': chat, 'media': json.dumps(media)}, files)
+        add_malayalam(req)
         send_request(chat, req)
     except Exception:
         pass
@@ -134,7 +159,9 @@ def list_requests(chat):
     if not open_reqs:
         tg.call('sendMessage', {'chat_id': chat, 'text': 'No open custom requests. · തുറന്ന കസ്റ്റം അഭ്യർത്ഥനകൾ ഇല്ല.'})
         return
+    ok = True
     for r in open_reqs:
+        ok = ok and add_malayalam(r)  # stop asking after one failure, so the list is not slow
         send_request(chat, r)
 
 

@@ -171,3 +171,42 @@ class CustomCakeTests(TestCase):
     def test_links_on_home_and_menu(self):
         for url in ('/', reverse('catalog')):
             self.assertContains(self.client.get(url), reverse('custom_cake'))
+
+
+@override_settings(TELEGRAM_BOT_TOKEN='t', TELEGRAM_CHAT_ID='111', GEMINI_API_KEY='k')
+class MalayalamTests(TestCase):
+    """The owner reads what the customer typed in Malayalam."""
+    def make(self, **kw):
+        return CustomCakeRequest.objects.create(**{'name': 'Anu', 'whatsapp': '9847012345', 'flavour': 'Chocolate',
+                                                   'details': 'Pink <roses>', 'pickup_date': timezone.localdate() + timedelta(days=5), **kw})
+
+    def alert(self, req, **tr):
+        with mock.patch.object(tc.tg, 'call') as call, mock.patch('rose_cakes.telegram_voice.translate', **tr) as t:
+            tc.send_custom_request_alert(req)
+        return call.call_args.args[1]['text'], t
+
+    def test_malayalam_with_original_below(self):
+        req = self.make()
+        text, t = self.alert(req, return_value={'details': 'പിങ്ക് <റോസ്>', 'flavour': 'ചോക്ലേറ്റ്'})
+        self.assertIn('💭 <b>പിങ്ക് &lt;റോസ്&gt;</b>\n<i>“Pink &lt;roses&gt;”</i>', text)
+        self.assertIn('<b>ചോക്ലേറ്റ്</b> (Chocolate)', text)
+        self.assertEqual(t.call_args.args[0], {'details': 'Pink <roses>', 'flavour': 'Chocolate'})  # no name or number
+        req.refresh_from_db()
+        _, t = self.alert(req)
+        t.assert_not_called()  # saved, so not asked twice
+
+    def test_google_down_still_sends_the_request(self):
+        req = self.make()
+        text, _ = self.alert(req, side_effect=OSError('busy'))
+        self.assertIn('💭 Pink &lt;roses&gt;', text)
+        text, _ = self.alert(req, return_value={'details': 'പിങ്ക്'})  # next time it works
+        self.assertIn('പിങ്ക്', text)
+
+    def test_malayalam_or_empty_needs_no_translation(self):
+        _, t = self.alert(self.make(flavour='', details='പിങ്ക് റോസാപ്പൂക്കൾ വേണം'))
+        t.assert_not_called()
+
+    def test_no_key(self):
+        with override_settings(GEMINI_API_KEY=''):
+            text, t = self.alert(self.make())
+        t.assert_not_called(); self.assertIn('Pink', text)
