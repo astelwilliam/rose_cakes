@@ -41,6 +41,14 @@ class CouponAdmin(admin.ModelAdmin):
     list_display = ('code', 'discount_percentage', 'active', 'valid_from', 'valid_until', 'used_count')
     list_filter = ('active', 'valid_from', 'valid_until')
     search_fields = ('code',)
+    readonly_fields = ('used_count',)  # the website counts this
+
+    def get_form(self, request, obj=None, **kwargs):
+        kwargs['help_texts'] = {
+            'code': 'Saved in capital letters. Customers can type it in small letters.',
+            'discount_percentage': 'From 1 to 90.',
+            'usage_limit': 'How many orders can use this coupon in total, all customers together. After that it stops.'}
+        return super().get_form(request, obj, **kwargs)
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):

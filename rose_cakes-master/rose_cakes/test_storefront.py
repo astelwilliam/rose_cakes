@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
@@ -227,3 +228,50 @@ class DemoCatalogueTests(TestCase):
         with self.assertRaises(CommandError):
             call_command('seed_demo_catalogue', stdout=StringIO())
         self.assertFalse(Cake.objects.exists())
+
+
+class CouponRulesTests(TestCase):
+    """The admin page must refuse coupons and offers that make no sense."""
+    def coupon(self, **kw):
+        now = timezone.now()
+        c = Coupon(**{'code': 'xmas 10', 'discount_percentage': 10, 'valid_from': now, 'valid_until': now + timedelta(days=5), **kw})
+        c.full_clean()
+        c.save()
+        return c
+
+    def test_small_letters_work_at_checkout(self):
+        from .cart_service import discount_summary
+        self.assertEqual(self.coupon().code, 'XMAS10')
+        self.assertEqual(discount_summary(Decimal('400'), 'xmas10')['discount_amount'], Decimal('40.00'))
+        with self.assertRaises(ValidationError):
+            self.coupon(code='Xmas10')  # already there
+
+    def test_wrong_values_refused(self):
+        now = timezone.now()
+        for field, kw in (('valid_until', {'valid_until': now - timedelta(days=8)}),
+                          ('valid_until', {'valid_from': now - timedelta(days=9), 'valid_until': now - timedelta(days=8)}),
+                          ('discount_percentage', {'discount_percentage': 150}), ('discount_percentage', {'discount_percentage': -20}),
+                          ('discount_percentage', {'discount_percentage': 0}), ('usage_limit', {'usage_limit': 0})):
+            with self.subTest(kw), self.assertRaises(ValidationError) as e:
+                self.coupon(**kw)
+            self.assertIn(field, e.exception.message_dict)
+
+    def test_old_coupon_can_still_be_switched_off(self):
+        c = self.coupon()
+        Coupon.objects.filter(pk=c.pk).update(valid_from=timezone.now() - timedelta(days=9), valid_until=timezone.now() - timedelta(days=2))
+        c.refresh_from_db(); c.active = False; c.full_clean()
+
+    def test_usage_limit_stops_the_coupon(self):
+        from .cart_service import discount_summary
+        c = self.coupon(usage_limit=1)
+        self.assertFalse(discount_summary(Decimal('400'), 'XMAS10')['coupon_error'])
+        Coupon.objects.filter(pk=c.pk).update(used_count=1)
+        self.assertTrue(discount_summary(Decimal('400'), 'XMAS10')['coupon_error'])
+
+    def test_offer_dates_and_percent(self):
+        now = timezone.now()
+        good = {'title': 'T', 'description': 'd', 'discount_percentage': 0, 'discount_amount': 50, 'valid_from': now, 'valid_until': now + timedelta(days=2)}
+        SpecialOffer(**good).full_clean()
+        for kw in ({'valid_until': now - timedelta(days=1)}, {'discount_percentage': 150}):
+            with self.subTest(kw), self.assertRaises(ValidationError):
+                SpecialOffer(**{**good, **kw}).full_clean()

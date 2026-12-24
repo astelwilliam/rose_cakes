@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -64,6 +65,17 @@ class CakeVariant(models.Model):
         return f'{self.cake.name} / {self.weight} kg / {flavour} / {self.get_egg_option_display()}'
 
 
+def check_discount(obj, errors, lowest):
+    """Same rules as the Telegram bot: ends after it starts, and at most 90% off."""
+    if obj.valid_from and obj.valid_until:
+        if obj.valid_until <= obj.valid_from:
+            errors['valid_until'] = 'The end must be after the start.'
+        elif obj._state.adding and obj.valid_until <= timezone.now():
+            errors['valid_until'] = 'This date is already over.'
+    if obj.discount_percentage is not None and not lowest <= obj.discount_percentage <= 90:
+        errors['discount_percentage'] = f'Must be between {lowest} and 90.'
+
+
 class SpecialOffer(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField()
@@ -81,8 +93,13 @@ class SpecialOffer(models.Model):
     def __str__(self):
         return self.title
 
+    def clean(self):
+        errors = {}
+        check_discount(self, errors, 0)  # 0 is fine here: an offer can be a rupee amount instead
+        if errors:
+            raise ValidationError(errors)
+
     def is_valid(self):
-        from django.utils import timezone
         now = timezone.now()
         return self.active and self.valid_from <= now <= self.valid_until
 
@@ -107,6 +124,16 @@ class Coupon(models.Model):
 
     def __str__(self):
         return self.code
+
+    def clean(self):
+        # Checkout looks for capital letters, so a code saved in small letters would never work.
+        self.code = ''.join((self.code or '').split()).upper()
+        errors = {}
+        check_discount(self, errors, 1)
+        if self.usage_limit is not None and self.usage_limit < 1:
+            errors['usage_limit'] = 'Must be at least 1.'
+        if errors:
+            raise ValidationError(errors)
 
 class Order(models.Model):
     STATUS_CHOICES = [
