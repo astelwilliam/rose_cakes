@@ -51,3 +51,31 @@ class HostingTests(TestCase):
 
     def test_ping(self):
         self.assertContains(self.client.get('/healthz/'), 'ok')
+
+
+class CloudinaryVideoTests(TestCase):
+    """No network: Cloudinary's upload and delete calls are faked."""
+    def setUp(self):
+        with mock.patch.dict('os.environ', {'CLOUDINARY_URL': 'cloudinary://1:x@demo'}):
+            from .media_storage import CakeMediaStorage
+        self.s = CakeMediaStorage()
+
+    def save(self, name, public_id):
+        from django.core.files.base import ContentFile
+        with mock.patch('cloudinary.uploader.upload', return_value={'public_id': public_id}) as up:
+            return self.s.save(name, ContentFile(b'x')), up.call_args.kwargs['resource_type']
+
+    def test_video_keeps_ending(self):
+        name, kind = self.save('classes/media/a.mp4', 'media/classes/media/a_x1')
+        self.assertEqual((name, kind), ('media/classes/media/a_x1.mp4', 'video'))
+        self.assertIn('/video/upload/', self.s.url(name))
+
+    def test_photo_is_image(self):
+        name, kind = self.save('cakes/a.jpg', 'media/cakes/a_x1')
+        self.assertEqual((name, kind), ('media/cakes/a_x1', 'image'))
+        self.assertIn('/image/upload/', self.s.url(name))
+
+    def test_delete_video_uses_plain_id(self):
+        with mock.patch('cloudinary.uploader.destroy', return_value={'result': 'ok'}) as d:
+            self.assertTrue(self.s.delete('media/classes/media/a_x1.mp4'))
+        d.assert_called_once_with('media/classes/media/a_x1', invalidate=True, resource_type='video')
