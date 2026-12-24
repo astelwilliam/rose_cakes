@@ -65,3 +65,8 @@ LOGGING = {
 TRUST_X_FORWARDED_FOR = True
 if ADMIN_PATH in ('admin/', 'store-admin/') or len(ADMIN_PATH) < 9:
     raise ImproperlyConfigured('Set DJANGO_ADMIN_PATH to a hard-to-guess address (8+ characters), not "admin".')
+
+# No mail account is set up, and the free host blocks SMTP: trying to send would hang checkout.
+# Orders are handled on Telegram and WhatsApp. Set EMAIL_BACKEND to turn email on later.
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND') or 'django.core.mail.backends.dummy.EmailBackend'
+EMAIL_TIMEOUT = 5
