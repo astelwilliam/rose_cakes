@@ -58,6 +58,42 @@ class ZoneTests(TestCase):
         self.assertContains(self.order(None), '6-digit pincode')
         self.assertFalse(Order.objects.exists())
 
+    def send(self, **changes):
+        data = {'pincode': '682001', 'name': 'Anu', 'email': 'a@x.test', 'whatsapp_number': '9847012345',
+                'pickup_date': (timezone.localdate() + timedelta(days=3)).isoformat(), **changes}
+        with mock.patch('rose_cakes.views.notify_admin_new_order'), mock.patch('rose_cakes.views.send_new_order_alert'):
+            return self.client.post(reverse('checkout'), data)
+
+    def test_wrong_details_make_no_order_and_keep_what_was_typed(self):
+        today = timezone.localdate()
+        for field, value, words in (
+                ('whatsapp_number', '98470', 'full WhatsApp number'), ('whatsapp_number', '', 'full WhatsApp number'),
+                ('whatsapp_number', '9' * 40, 'full WhatsApp number'), ('whatsapp_number', '98470 1234\x005', 'Null characters'),
+                ('name', '   ', 'enter your name'), ('name', 'x' * 101, 'shorter name'),
+                ('email', 'not-an-email', 'check your email'), ('email', '', 'enter your email'),
+                ('pickup_date', 'abc', 'from the calendar'), ('pickup_date', '', 'choose a pickup date'),
+                ('pickup_date', today.isoformat(), 'at least 24 hours'),
+                ('pickup_date', (today + timedelta(days=181)).isoformat(), 'within the next 6 months')):
+            with self.subTest(field=field, value=value[:20]):
+                r = self.send(**{field: value})
+                self.assertContains(r, words)
+                self.assertEqual(list(r.context['errors']), [field])
+                self.assertContains(r, 'value="Anu"' if field != 'name' else 'value="a@x.test"')
+                self.assertContains(r, ' autofocus>', count=1)
+                self.assertFalse(Order.objects.exists())
+        self.assertEqual(len(self.client.session['cart_v2']), 1)
+
+    def test_several_mistakes_are_shown_together(self):
+        r = self.send(whatsapp_number='1', name=' ', email='x')
+        self.assertEqual(list(r.context['errors']), ['name', 'email', 'whatsapp_number'])
+        self.assertEqual(r.context['first_error'], 'name')
+
+    def test_good_details_are_saved_clean(self):
+        self.assertEqual(self.send(name='  Anu  ', whatsapp_number=' +91 98470 12345 ',
+                                   pickup_date=(timezone.localdate() + timedelta(days=180)).isoformat()).status_code, 302)
+        o = Order.objects.get()
+        self.assertEqual((o.customer_name, o.whatsapp_number), ('Anu', '+91 98470 12345'))
+
     def test_custom_request_outside_zone(self):
         r = self.client.post(reverse('custom_cake'), {'pincode': '695001', 'name': 'Anu'})
         self.assertContains(r, 'within about 45 minutes of Fort Kochi.')

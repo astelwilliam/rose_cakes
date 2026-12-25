@@ -1,3 +1,4 @@
+from django import forms
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.contrib.auth import login, logout, authenticate
@@ -145,6 +146,41 @@ def earliest_pickup_date():
     return (timezone.localtime() + timedelta(hours=24)).date()
 
 
+MAX_DAYS_AHEAD = 180  # the same as for custom cakes
+
+
+class CheckoutForm(forms.Form):
+    """Checks the customer's details. The page shows each message under its own box and keeps what was typed."""
+    pincode = forms.CharField(required=False)
+    name = forms.CharField(max_length=100, error_messages={
+        'required': 'Please enter your name.', 'max_length': 'Please use a shorter name, up to 100 letters.'})
+    email = forms.EmailField(max_length=254, error_messages={
+        'required': 'Please enter your email address.', 'invalid': 'Please check your email address, like name@example.com.'})
+    whatsapp_number = forms.CharField(required=False)
+    pickup_date = forms.DateField(input_formats=['%Y-%m-%d'], error_messages={
+        'required': 'Please choose a pickup date.', 'invalid': 'Please choose a pickup date from the calendar.'})
+
+    def clean_pincode(self):
+        pincode, error = check_pincode(self.cleaned_data['pincode'])
+        if error:
+            raise forms.ValidationError(error)
+        return pincode
+
+    def clean_whatsapp_number(self):
+        number = self.cleaned_data['whatsapp_number']
+        if not 10 <= sum(ch in '0123456789' for ch in number) <= 13 or len(number) > 20:
+            raise forms.ValidationError('Please enter your full WhatsApp number, like 98470 12345, so we can confirm your order.')
+        return number
+
+    def clean_pickup_date(self):
+        day = self.cleaned_data['pickup_date']
+        if day < earliest_pickup_date():
+            raise forms.ValidationError('Cakes are home-made to order: please choose a pickup date at least 24 hours from now.')
+        if day > timezone.localdate() + timedelta(days=MAX_DAYS_AHEAD):
+            raise forms.ValidationError('Please choose a date within the next 6 months.')
+        return day
+
+
 def checkout(request):
     cart_state = read_cart(request)
     if cart_state['blocked']:
@@ -167,27 +203,13 @@ def checkout(request):
                                 f'Please keep up to {limit} cakes in one order, or message us on WhatsApp.')
         return redirect('cart')
 
-    form_error = date_error = ''
+    errors = {}
     if request.method == 'POST':
-        # Outside our area: no order. Show the page again with what they typed.
-        pincode, form_error = check_pincode(request.POST.get('pincode'))
-    if request.method == 'POST' and not form_error:
-        customer_name = request.POST.get('name')
-        customer_email = request.POST.get('email')
-        whatsapp_number = request.POST.get('whatsapp_number')
-        pickup_date_str = request.POST.get('pickup_date')
-        
-        try:
-            pickup_date = timezone.datetime.strptime(pickup_date_str, '%Y-%m-%d').date()
-        except (ValueError, TypeError):
-            messages.error(request, 'Invalid pickup date format.')
-            return redirect('checkout')
-        if len(''.join(ch for ch in (whatsapp_number or '') if ch.isdigit())) < 10:
-            messages.error(request, 'Please enter a WhatsApp number so we can confirm your order.')
-            return redirect('checkout')
-        if pickup_date < earliest_pickup_date():
-            messages.error(request, 'Cakes are home-made to order: please choose a pickup date at least 24 hours from now.')
-            return redirect('checkout')
+        form = CheckoutForm(request.POST)
+        errors = {field: messages_[0] for field, messages_ in form.errors.items()}
+    if request.method == 'POST' and not errors:
+        details = form.cleaned_data
+        pickup_date = details['pickup_date']
 
         # Lock while checking, so two customers cannot both take the last place.
         with transaction.atomic():
@@ -199,10 +221,10 @@ def checkout(request):
                     coupon.save(update_fields=['used_count'])
 
                 order = Order.objects.create(
-                    customer_name=customer_name,
-                    customer_email=customer_email,
-                    whatsapp_number=whatsapp_number,
-                    pincode=pincode,
+                    customer_name=details['name'],
+                    customer_email=details['email'],
+                    whatsapp_number=details['whatsapp_number'],
+                    pincode=details['pincode'],
                     pickup_date=pickup_date,
                     total_amount=final_total,
                     user=request.user if request.user.is_authenticated else None,
@@ -224,7 +246,9 @@ def checkout(request):
                         cake_message=item['message'],
                     )
 
-        if not date_error:
+        if date_error:
+            errors['pickup_date'] = date_error
+        else:
             # Notify admin of new order
             try:
                 notify_admin_new_order(order)
@@ -248,9 +272,10 @@ def checkout(request):
         'earliest_pickup': first_free or earliest_pickup_date(),
         'full_days': full,
         'limit': limit,
-        'date_error': date_error,
+        'latest_pickup': timezone.localdate() + timedelta(days=MAX_DAYS_AHEAD),
+        'errors': errors,
+        'first_error': next(iter(errors), ''),
         'areas': AREAS,
-        'pincode_error': form_error,
         'typed': request.POST,
         'cart_items': cart_items,
         'total': total,
